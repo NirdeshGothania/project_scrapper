@@ -1,0 +1,4 @@
+selenium>=4.20
+beautifulsoup4>=4.12
+rapidocr-onnxruntime>=1.3    # OCR for registry-transaction tables (99acres serves them as images)
+Pillow>=9.0
