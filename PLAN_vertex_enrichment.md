@@ -7,7 +7,8 @@
 3. uploads the result to Google Cloud Storage and writes the **new image links** into the project JSON,
 4. rewrites `overview.description` with **Gemini 3.8 Flash**.
 
-**Status:** plan only. Nothing in this document is implemented yet.
+**Status:** ✅ **implemented** (phases P1–P7; see §12). Waiting on the GCP setup in §2 (phase P0) for the first live run.
+Offline tests pass: `python -m unittest tests.test_enrich -v`.
 
 ---
 
@@ -17,7 +18,7 @@
 |---|----------|----------------|
 | D1 | **Rights to floor-plan images.** The 2D plans are the builder's material, hosted by 99acres. Redrawing them and replacing their watermark with ours can raise copyright and 99acres Terms-of-Use issues. | Get a legal opinion. Prefer builder-supplied plans or a builder partnership where possible. The pipeline stores the source URL per image so provenance is always traceable. |
 | D2 | **AI fidelity.** Image models can silently change wall positions, room labels or dimensions. A wrong floor plan misleads buyers. | Run an automated check on every image (§4.4). An image that fails is **not published** and goes to a human review queue. |
-| D3 | **Image model.** | `gemini-3-pro-image` (best quality for detailed edits and on-image text such as `12'0" x 10'0"`). Use `gemini-3.1-flash-image` as the cheaper option. Make it a config value. |
+| D3 | **Image model.** ✅ **Updated (§13): a model list with automatic fallback.** | `["gemini-3-pro-image", "gemini-3.1-flash-image", "gemini-2.5-flash-image"]`, best first; a model the project can't use is skipped. The text model `gemini-3.8-flash` reads the plan, reviews redraws and writes descriptions. None of them run reliably on a Free Trial account (§13.1). |
 | D4 | **How links are served.** ✅ **Decided: public URLs.** | A public-read GCS bucket (`gs://homish-media`) with permanent links like `https://storage.googleapis.com/homish-media/projects/{project_id}/floorplans/{plan_id}_{sha8}.png` (later behind Cloud CDN on `media.homish.in`). Signed URLs were rejected because they expire after at most 7 days. Only floor-plan images go in this bucket; nothing private. |
 | D5 | **Original spec said "Homish-drawn SVG" (§4.5).** | This plan produces raster PNGs. Vector SVG would need a separate approach (vision model → room-geometry JSON → our own SVG renderer). Listed as a possible later phase. |
 
@@ -46,75 +47,121 @@ Enrichment is a **separate command**, not part of the scraper:
 
 ## 2. GCP setup (step by step)
 
-Do this once with the account **contact@homish.in** on project **Homish** (`homish-515119`, number `586298363463`).
+Do this once, signed in as **contact@homish.in**, on project **Homish** (`homish-515119`, number `586298363463`).
+Run the commands in **PowerShell**. After each block you can run `python enrich.py --check` to see what is still missing.
 
-### 2.1 Install and log in
+### 2.1 Install the CLI and log in
 
-1. Install the Google Cloud CLI: https://cloud.google.com/sdk/docs/install (Windows installer).
+1. Install the Google Cloud CLI: https://cloud.google.com/sdk/docs/install → *Windows* → run the installer, then **open a new PowerShell window**.
 2. Log in and select the project:
    ```powershell
    gcloud auth login contact@homish.in
    gcloud config set project homish-515119
+   gcloud config get-value account      # must print contact@homish.in
    ```
-3. Set up Application Default Credentials. The Python SDKs use these automatically, so no key files are needed:
+3. Set up **Application Default Credentials (ADC)**. The Python code uses these automatically; no key files.
    ```powershell
-   gcloud auth application-default login
+   gcloud auth application-default login      # browser opens: choose contact@homish.in
    gcloud auth application-default set-quota-project homish-515119
    ```
+   ⚠️ **This PC already has ADC for another account/project** (`knowyourtripsdev-455416`). Step 3 replaces it.
+   If another project on this PC still needs those credentials, either re-run its own `application-default login` when switching back,
+   or use separate gcloud configurations (`gcloud config configurations create homish`).
 
 ### 2.2 Billing
 
-4. Console → **Billing** → confirm a billing account is linked to `homish-515119`. Vertex AI won't work without billing.
-5. Console → **Billing → Budgets & alerts** → create a budget (for example ₹5,000/month) with alerts at 50/90/100%. This guards against a runaway batch.
+4. Console → **Billing** → *Account management* → confirm a billing account is **linked to `homish-515119`**. Vertex AI and Cloud Storage don't work without billing.
+   - **It must be a verified, paid account, not a Free Trial** (tested results in §13.1: on the trial every Gemini model, image and text, is refused after a few calls). Gemini 3 image models refuse Free Trial accounts with `403 PERMISSION_DENIED: Access requires an eligible paid billing account in a supported region`. Fix: Billing → **Overview** → **Upgrade** / **Activate full account**. Your free-trial credit is kept and is still used first. Allow a few minutes after upgrading.
+5. Console → **Billing → Budgets & alerts → Create budget**: scope = project `homish-515119`, amount e.g. ₹5,000/month, alerts at 50 / 90 / 100 %, email to contact@homish.in.
 
-### 2.3 Enable APIs
+### 2.3 Enable the APIs
 
-6. Enable the APIs:
-   ```powershell
-   gcloud services enable aiplatform.googleapis.com storage.googleapis.com iamcredentials.googleapis.com
+6. ```powershell
+   gcloud services enable aiplatform.googleapis.com storage.googleapis.com
+   gcloud services list --enabled --filter="name:(aiplatform OR storage)"
    ```
+   (Without this, `--check` shows: *"Agent Platform API has not been used in project homish-515119 before or it is disabled"*.)
 
-### 2.4 Check model access
+### 2.4 Model access
 
-7. Console → **Vertex AI → Model Garden**. Search for `gemini-3.8-flash` and `gemini-3-pro-image` (or `gemini-3.1-flash-image`) and open each model card. Accept any terms shown. Note which **regions** each model supports. Newer Gemini models are often available only on the `global` endpoint, which is the plan's default (`GCP_LOCATION=global`).
-8. Console → **IAM & Admin → Quotas**, filter by "Vertex AI" and the model names. Check requests-per-minute for both models. Request an increase if batch runs hit 429 errors.
+7. Console → **Vertex AI → Model Garden**. Open the cards for **`gemini-3.8-flash`** and **`gemini-3-pro-image`** (and `gemini-3.1-flash-image` if you want the cheaper image model). Accept any terms, and note which regions are listed. The code uses the **`global`** endpoint (`[gcp] location` in `enrich.config.toml`). If a model is not on `global`, set `location = "us-central1"` (or a listed region).
+8. Console → **IAM & Admin → Quotas & system limits**, filter *Vertex AI* + the model names. Check requests-per-minute. If batch runs log `429` retries constantly, request an increase or lower `[floorplans] concurrency`.
 
-### 2.5 Storage bucket for the regenerated images
+### 2.5 Cloud Storage bucket (public read, decision D4)
 
-9. Create the bucket (Mumbai region, close to Indian users):
+9. Create the bucket (Mumbai, close to Indian users):
    ```powershell
    gcloud storage buckets create gs://homish-media --location=asia-south1 --uniform-bucket-level-access
    ```
-10. Make the bucket publicly readable. Only objects in it are exposed; nothing else in the project.
+   Bucket names are global. If `homish-media` is taken, use e.g. `homish-media-515119` and set
+   `bucket` and `public_base_url` in `enrich.config.toml` to match.
+10. Make the bucket publicly readable (only objects in this bucket become public):
     ```powershell
+    gcloud storage buckets update gs://homish-media --no-public-access-prevention
     gcloud storage buckets add-iam-policy-binding gs://homish-media --member=allUsers --role=roles/storage.objectViewer
     ```
-    If this fails with *"public access prevention"*, an org policy is blocking public buckets. Either ask the org admin to relax `storage.publicAccessPrevention` for this bucket, or serve via Cloud CDN + load balancer (D4).
-11. Optional, for later: put Cloud CDN and a custom domain (`media.homish.in`) in front of the bucket.
+11. **If step 10 fails**, an organisation policy is blocking public access. Google Workspace organisations created after 2024 enforce two policies by default:
+    - `storage.publicAccessPrevention` → error mentions *public access prevention*
+    - `iam.allowedPolicyMemberDomains` (Domain restricted sharing) → error: *"One or more users named in the policy do not belong to a permitted customer"*
 
-### 2.6 Service account (for servers and scheduled runs)
-
-On a laptop, ADC from step 3 is enough. For a VM, Cloud Run job or CI, create a dedicated identity:
-
-12. Create the service account:
+    Override both **for this project only** (needs the *Organization Policy Administrator* role; the Workspace super admin can grant it):
     ```powershell
-    gcloud iam service-accounts create homish-enricher --display-name="Homish enrichment pipeline"
+    gcloud organizations list                                   # note the ORGANIZATION_ID
+    gcloud organizations add-iam-policy-binding ORGANIZATION_ID --member=user:contact@homish.in --role=roles/orgpolicy.policyAdmin
     ```
-13. Grant only what's needed:
+    Create `pap.yaml`:
+    ```yaml
+    name: projects/homish-515119/policies/storage.publicAccessPrevention
+    spec:
+      rules:
+      - enforce: false
+    ```
+    Create `drs.yaml`:
+    ```yaml
+    name: projects/homish-515119/policies/iam.allowedPolicyMemberDomains
+    spec:
+      rules:
+      - allowAll: true
+    ```
     ```powershell
+    gcloud org-policies set-policy pap.yaml
+    gcloud org-policies set-policy drs.yaml
+    ```
+    Wait 2–5 minutes, then repeat step 10.
+12. Optional, later: Cloud CDN + custom domain `media.homish.in` in front of the bucket; then change `public_base_url`.
+
+### 2.6 Service account (only for servers / scheduled runs)
+
+On your laptop, ADC from step 3 is enough. For a VM, Cloud Run job or CI:
+
+13. ```powershell
+    gcloud iam service-accounts create homish-enricher --display-name="Homish enrichment pipeline"
     gcloud projects add-iam-policy-binding homish-515119 --member="serviceAccount:homish-enricher@homish-515119.iam.gserviceaccount.com" --role="roles/aiplatform.user"
     gcloud storage buckets add-iam-policy-binding gs://homish-media --member="serviceAccount:homish-enricher@homish-515119.iam.gserviceaccount.com" --role="roles/storage.objectAdmin"
     ```
-14. Attach the service account to the Cloud Run job or VM. **Avoid JSON key files.** If one is unavoidable, store it outside the repo and add it to `.gitignore`.
+14. Attach the service account to the Cloud Run job / VM. **Avoid JSON key files**; if one is unavoidable, keep it outside the repo and in `.gitignore`.
 
-### 2.7 Smoke test (after setup)
+### 2.7 Verify
 
-15. Check that everything is reachable:
-    ```powershell
-    pip install google-genai google-cloud-storage
-    python -c "from google import genai; c=genai.Client(vertexai=True, project='homish-515119', location='global'); print(c.models.generate_content(model='gemini-3.8-flash', contents='Say OK').text)"
-    gcloud storage ls gs://homish-media
+15. ```powershell
+    pip install -r requirements.txt
+    python enrich.py --check            # credentials, Vertex text model, bucket write + public read
+    python enrich.py --check-image      # also one image-model call (a few rupees)
     ```
+    Expected:
+    ```
+    [OK]   Application Default Credentials ... project homish-515119
+    [OK]   Vertex AI API + text model - gemini-3.8-flash replied 'OK'
+    [OK]   Image model - gemini-3-pro-image returned ... bytes
+    [OK]   Cloud Storage bucket write + public read OK
+    ```
+16. First real run, on one project:
+    ```powershell
+    python enrich.py output\prestige-shantiniketan-whitefield-bangalore-east-npxid-r4172\project.json --dry-run
+    python enrich.py output\prestige-shantiniketan-whitefield-bangalore-east-npxid-r4172\project.json --only description
+    python enrich.py output\prestige-shantiniketan-whitefield-bangalore-east-npxid-r4172\project.json --only floorplans --local
+    ```
+    `--local` keeps the finished images on disk (`output/<slug>/homish_media/`) so you can check them before anything is uploaded. When they look right, run again without `--local`. Cached results are reused, so only the upload happens.
 
 ---
 
@@ -248,6 +295,7 @@ MUST PRESERVE EXACTLY:
 
 MUST REMOVE:
 - all logos, watermarks, website names, phone numbers and builder branding
+- title banners, captions and area boxes outside the plan (e.g. "3 BED ROOM", "Level 2 Type D1", "SALEABLE AREA 1,757 SQFT")
 - photographic texture, noise, scanning artefacts
 
 STYLE:
@@ -313,7 +361,7 @@ On final failure: `status = "needs_review"` with a `reasons` list, `homish_url =
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-- Line 1: `{bedrooms} BHK` + extras + `· {toilets} Toilets` (omitted if unknown), `Type {variant}` right-aligned.
+- Line 1: `{bedrooms} BHK` + extras + `· {toilets} Toilets` (omitted if unknown). `Type {variant}` only if `show_variant_in_strip = true` (see §12 note 1).
 - Line 2: area with thousands separator + secondary unit + area type.
 - Line 3: project and locality.
 - **No price**, no seller names, no 99acres references.
@@ -499,3 +547,103 @@ Per project: about (number of 2D plans) × (1 generation + 1 vision check) + 1 d
 4. Description length and tone: 120–180 words OK? Any brand-voice examples to include in the prompt?
 5. Should 3D images also be redrawn later, or always dropped from Homish pages?
 6. Info strip on the image (default on) or details shown only as HTML next to the image on the website? Should "Ready To Move" status appear in the strip?
+
+---
+
+## 12. Implementation status & notes
+
+| Phase | Status | Where |
+|-------|--------|-------|
+| P0 GCP setup | ⏳ to do (§2) | `python enrich.py --check` verifies it |
+| P1 Skeleton | ✅ | `enrich.py`, `homish_enrich/config.py`, `gcp.py`, `manifest.py` |
+| P2 Plan context + watermark | ✅ | `homish_enrich/plan_context.py`, `watermark.py`; all 16 Prestige names parse |
+| P3 Description | ✅ | `homish_enrich/description.py` |
+| P4 Floor-plan regeneration | ✅ | `homish_enrich/floorplans.py` |
+| P5 QA | ✅ | `homish_enrich/qa.py` |
+| P6 Upload + links | ✅ | `homish_enrich/storage.py` (`GCSUploader`, `LocalUploader` for `--local`) |
+| P7 Hardening | ✅ | thread pool, 429/5xx backoff, atomic manifest, rerun = 0 model calls (tested) |
+| Tests | ✅ | `tests/test_enrich.py` (10 tests, Vertex + GCS faked) |
+
+**Decisions made while implementing** (differences from the sections above):
+
+1. **Variant number not printed in the info strip.** The `(12)` in 99acres image names is 99acres' own index, not the builder's unit type. For example, plan `(8)` is labelled "Type D1" on the drawing itself. Printing "Type 8" would mislead buyers, so `show_variant_in_strip = false` by default. The variant is still used in the file name to keep names unique.
+2. **Captions removed from the redraw.** The prompt also removes title banners, captions and area boxes from the original ("3 BED ROOM", "Level 2 Type D1", "SALEABLE AREA 1,757 SQFT"), because the info strip carries the correct details.
+3. **OCR normalisation.** RapidOCR drops `'` and `"`, so `12'0"X14'0"` is read as `120X140`. The text check compares normalised tokens and uses tolerant thresholds (`[qa]` in the config: 80% dimension recall, 80% label recall, at most 1 new dimension). The Gemini vision check is the main gate.
+4. **File-name hash.** `sha8 = sha256(source_sha256 | prompt_version | image_model)[:8]`, so a new prompt version or model always gives a new URL, which keeps the immutable cache headers safe.
+5. **`needs_review` is cached too.** A rerun doesn't pay again for images that already failed. Use `--retry-review` to regenerate them after changing the prompt or model.
+6. **Builder name counts as foreign branding** in the OCR check (e.g. "PRESTIGE" printed on the redraw fails QA).
+7. **Description fact check** ignores numbers in the original 99acres text: they are given to the model as background only and may not be repeated unless they also appear in the facts.
+
+**Output files per project** (`output/<slug>/`):
+
+| File | Content |
+|------|---------|
+| `project.homish.json` | enriched record: `homish` block per 2D image, `unit_spec` per plan, new description, `meta.enrichment` |
+| `enrich_manifest.json` | cache + audit trail per image and description |
+| `floorplans_homish/*.png` | local copy of every published image |
+| `review/<key>/` | `original.*`, `attempt_N.png`, `qa.json` for every image that needs a person |
+| `homish_media/` | only with `--local`: images instead of a GCS upload |
+| `floorplans_homish/raw/` | the model's output before strip + watermark (usable as a new style reference) |
+| `raw/floorplan_src/` | downloaded 99acres originals, so reruns don't download again |
+
+---
+
+## 13. fp-v2: model list, approved style, plan spec (Nov 2026)
+
+### 13.1 Free Trial accounts can't run this flow
+
+Tested on `homish-515119` on 23 Nov 2026, with the billing account still on **Free trial** and showing **"an administrator must verify this account"**:
+
+| Call | Result |
+|------|--------|
+| First call to `gemini-2.5-flash-image` | ✅ image returned |
+| `gemini-3-pro-image`, `gemini-3.1-flash-image` | 403 `Access requires an eligible paid billing account in a supported region` |
+| Repeated `gemini-3.8-flash` (text) calls on `global` | 1st ✅, then 403 every time, still 403 after waiting 45 s between calls for 4 minutes |
+| Same models on `us-central1` / `asia-south1` | 404: these models are only served on `global` |
+
+So a Free Trial account gets a handful of Gemini calls and is then refused for **every** model, image and text. No model choice or code change gets around it. To run the pipeline:
+
+1. Billing → Overview → **Verify account** (red banner).
+2. **Free trial account ▾** → **Upgrade**. Unused trial credit stays on the account. Whether Google applies it to Gemini on Vertex AI is shown under Billing → **Credits** and **Reports** after the first run; some reports say trial credit stopped covering Gemini for accounts that upgraded after 16 Nov 2026, so check before a large batch.
+3. `python enrich.py --check --check-image` must show `[OK]` for the text model and at least one image model.
+
+When a 403 does happen, the run now stops with one clear message instead of failing every image; unfinished images are picked up by the next run.
+
+### 13.2 Work split between models
+
+| Step | Model | Calls per plan |
+|------|-------|----------------|
+| Plan spec: list every room label + dimension exactly as written, count bedrooms/toilets | text (`gemini-3.8-flash`) | 1, cached per source image |
+| Pre-check: drawing vs listing (bedrooms/toilets) | none (code) | 0; a mismatch goes to review **before** any image is paid for |
+| Redraw | image model list | 1-3 |
+| Vision review (original vs redraw) | text | 1 per attempt |
+| OCR dimension/label check, info strip, watermark | none (RapidOCR + Pillow) | 0 |
+
+### 13.3 The approved style (1,359 sq.ft Type C1)
+
+`assets/floorplan_style/original.png` + `homish.png` is the worked example sent with **every** redraw request ("copy the STYLE of this example, the CONTENT of this plan"). `homish.png` was recovered from the published image by `tools/make_style_reference.py`, which cuts off the info strip and reverses the faint centre logo exactly. The prompt (`fp-v2`, `homish_enrich/floorplans.py`) also describes the style in words:
+
+- white background, plan centred, no frame or legend
+- charcoal `#2B2B2B` walls, thicker outer walls; very light warm grey floors; balconies, utility and shafts light grey with an outline
+- thin Homish-green `#12B981` door leaves and swings in the original position/direction; windows as thin grey double lines
+- flat light-grey furniture/fixture icons only where the original has them
+- uppercase sans-serif labels, the dimension directly under the name, exact text ("TOI.", "BED RM-2", `12'0"X14'0"`)
+- red entrance triangle / north arrow kept; titles, "Level 2 Type C1", "SALEABLE AREA ..." and all branding removed
+
+To change the house style: pick a better result from `floorplans_homish/raw/`, run `python tools/make_style_reference.py --raw <png> --original <99acres image>`, and bump `prompt_version`.
+
+### 13.4 Reliability fixes from the first real run
+
+- **False "new dimension" failures.** The 3 BHK Type D2 plan failed 3 times although attempt 2 was a near-perfect redraw: OCR of the small, blurry 99acres original missed 5 dimensions, so the crisp redraw "added" them. The OCR check now uses the plan spec as the reference and only counts a dimension as new when it is in neither the spec nor the original. A real change (5'0" → 5'6") is still caught (tested).
+- **Exact text.** The room checklist in the prompt lists every label and dimension; the vision reviewer is told that style differences are expected and only content counts.
+- **Older good images kept.** Published images from `fp-v1` / `gemini-3-pro-image` stay published (`keep_published_*`); `needs_review` ones are retried with fp-v2.
+
+### 13.5 Speed and scale
+
+- Shared per-minute **rate limiter** (`[rate_limits]`) instead of hammering the API into 429s, so `concurrency = 3` per project and `--project-workers 2` across projects are safe.
+- Plan spec, downloaded originals and every finished image are cached, so a rerun costs nothing for completed work.
+- An unusable model costs one failed call per run, then is skipped.
+
+### 13.6 Tests
+
+`tests/test_enrich.py`: 21 offline tests. New ones cover the model fallback, all models refused, the rate limiter, the spec-based OCR check (the D2 case), pre-check before any image call, style reference + checklist in the prompt, keeping older published images while retrying old `needs_review`, the source-download cache, the legacy `image_model` config key, and the style-reference round trip (≤3/255 pixel error).

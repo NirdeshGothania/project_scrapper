@@ -1,0 +1,79 @@
+# Homish enrichment settings (no secrets here - auth uses Application Default Credentials).
+# Every value can be overridden with an env var: HOMISH_<SECTION>_<KEY>, e.g. HOMISH_GCP_BUCKET=homish-media-515119
+
+[gcp]
+project_id      = "homish-515119"
+location        = "global"                 # Vertex endpoint for Gemini models
+bucket          = "homish-media"           # if the name is taken, use e.g. "homish-media-515119"
+public_base_url = "https://storage.googleapis.com/homish-media"   # later: https://media.homish.in
+object_prefix   = "projects"
+
+[models]
+# Image models, best first. A model the project can't use (403 / 404) is skipped for the rest of the
+# run and the next one is used; the run stops only when none is left.
+#   gemini-3-pro-image     - made the approved 1,359 sq.ft plan; most faithful with small dimension text
+#   gemini-3.1-flash-image - cheaper, good text
+#   gemini-2.5-flash-image - cheapest, weakest on tiny text (the room checklist + style reference help it)
+# Free Trial billing accounts (tested 23 Nov 2026): Google refuses Gemini calls with
+# "403 ... eligible paid billing account" - a few calls get through, then every model (image AND
+# text) is refused. The account must be verified and upgraded (PLAN_vertex_enrichment.md §2.2, §13).
+image_models = ["gemini-3-pro-image", "gemini-3.1-flash-image", "gemini-2.5-flash-image"]
+text_model   = "gemini-3.8-flash"          # reads the plan spec, QA reviewer, description
+
+[rate_limits]
+# Requests per minute, shared by all threads and projects in one run. Keeps us under the quota
+# instead of hitting 429s. Raise after a quota increase (Console -> IAM & Admin -> Quotas).
+image_rpm = 10
+text_rpm  = 60
+
+[floorplans]
+prompt_version      = "fp-v2"      # bump to regenerate everything in a new style
+max_attempts        = 3
+concurrency         = 3            # plans processed in parallel; the rate limiter keeps calls under quota
+max_long_edge       = 2048
+min_long_edge       = 1200         # small model outputs are upscaled so the info strip text stays crisp
+temperature         = 0.2
+response_modalities = ["IMAGE"]    # some image models need ["TEXT", "IMAGE"]
+
+# Style: every request includes one worked example (99acres original -> approved Homish redraw).
+# Built with tools/make_style_reference.py from the 1,359 sq.ft Type C1 plan.
+style_reference     = true
+style_reference_dir = "assets/floorplan_style"
+
+extract_spec  = true               # text model lists every room + dimension of the original first (cached)
+ocr_upscale   = 2.0                # upscale the (small, blurry) original before OCR
+cache_sources = true               # keep downloaded originals in output/<slug>/raw/floorplan_src/
+
+# Published images made earlier are kept (not regenerated) when they came from these prompt versions /
+# models. needs_review entries from them are always retried with the current pipeline.
+keep_published_prompt_versions = ["fp-v1"]
+keep_published_models          = ["gemini-3-pro-image", "gemini-3.1-flash-image"]
+
+info_strip          = true                 # print unit details (from plan_context) under the plan
+info_strip_font         = "assets/fonts/Inter-SemiBold.ttf"   # falls back to Arial / DejaVu if missing
+info_strip_font_regular = "assets/fonts/Inter-Regular.ttf"
+include_status_in_strip = false
+show_variant_in_strip   = false            # "(12)" in 99acres names is their index, not the builder's unit type
+
+[qa]
+min_dim_recall   = 0.8    # share of the original's room dimensions that must appear in the redraw
+min_label_recall = 0.8    # share of the original's room labels that must appear in the redraw
+max_new_dims     = 1      # dimension strings in the redraw that are in neither the plan spec nor the original OCR
+min_dims_for_text_check = 3   # skip the dimension checks when fewer reference dimensions are known
+area_tolerance   = 0.01   # total-area text on the redraw must be within 1% of area_sqft
+
+[watermark]
+logo_path        = "assets/homish_logo.png"
+corner_width_pct = 0.18   # corner logo width relative to image width
+corner_opacity   = 0.85
+center_width_pct = 0.45   # faint centred mark that is hard to crop out
+center_opacity   = 0.08
+margin_pct       = 0.03
+
+[description]
+prompt_version = "desc-v1"
+temperature    = 0.4
+min_words      = 100
+max_words      = 180
+max_attempts   = 2
+include_prices = true

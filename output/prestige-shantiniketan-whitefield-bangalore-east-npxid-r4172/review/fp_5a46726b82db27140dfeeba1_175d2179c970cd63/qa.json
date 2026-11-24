@@ -1,0 +1,151 @@
+{
+  "plan_context": {
+    "plan_id": "5a46726b82db27140dfeeba1",
+    "project": "Prestige Shantiniketan",
+    "locality": "Whitefield, Bangalore",
+    "config": "3 BHK Apartment",
+    "property_type": "Apartment",
+    "bedrooms": 3,
+    "unit_kind": "BHK",
+    "toilets": null,
+    "extras": [],
+    "variant": "4",
+    "area_sqft": 1830.0,
+    "area_label": "1830 sq.ft.",
+    "area_secondary_label": "170.01 sq.m",
+    "area_type": "Super Built-up Area",
+    "construction_status": null,
+    "label": "3 BHK",
+    "warnings": []
+  },
+  "entry": {
+    "plan_id": "5a46726b82db27140dfeeba1",
+    "source_url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/bdrnojdh.jpg",
+    "source_sha256": "175d2179c970cd63abddebe07c605d8cf72e994368a912301ba9fad8cbaa57fe",
+    "prompt_version": "fp-v1",
+    "model": "gemini-3-pro-image",
+    "attempts": 3,
+    "qa": {
+      "ocr_match": 1.0,
+      "text": "fail",
+      "vision": "fail",
+      "plan_details": "pass",
+      "bedrooms": 3,
+      "toilets": 4,
+      "extras_found": []
+    },
+    "status": "needs_review",
+    "reasons": [
+      "5 dimension values appear that are not in the original",
+      "vision reviewer verdict: fail",
+      "changed: Servant toilet label and dimension changed from 'TOI. 5'0\"X3'3\"' to 'TOL 5'6\"X3'3\"'"
+    ],
+    "created_at": "2026-11-19T21:00:21+00:00"
+  },
+  "attempts": [
+    {
+      "attempt": 1,
+      "error": null,
+      "text": {
+        "pass": false,
+        "ocr_match": 1.0,
+        "dim_recall": 1.0,
+        "label_recall": 1.0,
+        "new_dims": 5,
+        "dims_checked": true,
+        "reasons": [
+          "5 dimension values appear that are not in the original"
+        ]
+      },
+      "vision": {
+        "same_layout": true,
+        "room_count_original": 12,
+        "room_count_new": 12,
+        "bedrooms_original": 3,
+        "bedrooms_new": 3,
+        "toilets_original": 4,
+        "toilets_new": 4,
+        "extras_found": [],
+        "missing_or_changed": [
+          "Small toilet near utility has incorrect dimensions: labeled as 5'6\"x8'0\" instead of 5'0\"x3'3\""
+        ],
+        "has_foreign_branding": false,
+        "has_added_text": false,
+        "verdict": "fail"
+      },
+      "reasons": [
+        "5 dimension values appear that are not in the original",
+        "vision reviewer verdict: fail",
+        "changed: Small toilet near utility has incorrect dimensions: labeled as 5'6\"x8'0\" instead of 5'0\"x3'3\""
+      ]
+    },
+    {
+      "attempt": 2,
+      "error": null,
+      "text": {
+        "pass": false,
+        "ocr_match": 1.0,
+        "dim_recall": 1.0,
+        "label_recall": 1.0,
+        "new_dims": 5,
+        "dims_checked": true,
+        "reasons": [
+          "5 dimension values appear that are not in the original"
+        ]
+      },
+      "vision": {
+        "same_layout": true,
+        "room_count_original": 14,
+        "room_count_new": 14,
+        "bedrooms_original": 3,
+        "bedrooms_new": 3,
+        "toilets_original": 4,
+        "toilets_new": 4,
+        "extras_found": [],
+        "missing_or_changed": [],
+        "has_foreign_branding": false,
+        "has_added_text": false,
+        "verdict": "pass"
+      },
+      "reasons": [
+        "5 dimension values appear that are not in the original"
+      ]
+    },
+    {
+      "attempt": 3,
+      "error": null,
+      "text": {
+        "pass": false,
+        "ocr_match": 1.0,
+        "dim_recall": 1.0,
+        "label_recall": 1.0,
+        "new_dims": 5,
+        "dims_checked": true,
+        "reasons": [
+          "5 dimension values appear that are not in the original"
+        ]
+      },
+      "vision": {
+        "same_layout": true,
+        "room_count_original": 14,
+        "room_count_new": 14,
+        "bedrooms_original": 3,
+        "bedrooms_new": 3,
+        "toilets_original": 4,
+        "toilets_new": 4,
+        "extras_found": [],
+        "missing_or_changed": [
+          "Servant toilet label and dimension changed from 'TOI. 5'0\"X3'3\"' to 'TOL 5'6\"X3'3\"'"
+        ],
+        "has_foreign_branding": false,
+        "has_added_text": false,
+        "verdict": "fail"
+      },
+      "reasons": [
+        "5 dimension values appear that are not in the original",
+        "vision reviewer verdict: fail",
+        "changed: Servant toilet label and dimension changed from 'TOI. 5'0\"X3'3\"' to 'TOL 5'6\"X3'3\"'"
+      ]
+    }
+  ]
+}

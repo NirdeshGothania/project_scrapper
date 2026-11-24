@@ -1,4 +1,9 @@
 selenium>=4.20
 beautifulsoup4>=4.12
-rapidocr-onnxruntime>=1.3    # OCR for registry-transaction tables (99acres serves them as images)
+rapidocr-onnxruntime>=1.3    # OCR for registry tables + floor-plan QA
 Pillow>=9.0
+requests>=2.28
+
+# enrichment (enrich.py): Vertex AI + Cloud Storage
+google-genai>=1.30
+google-cloud-storage>=2.14
