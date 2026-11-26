@@ -27,7 +27,10 @@ image_rpm = 10
 text_rpm  = 60
 
 [floorplans]
-prompt_version      = "fp-v2"      # bump to regenerate everything in a new style
+# "cv"     - deterministic OpenCV redraw, no generative AI, no API calls (PLAN_cv_floorplan_redraw.md)
+# "vertex" - Gemini image models (PLAN_vertex_enrichment.md); needs a paid GCP billing account
+engine              = "cv"
+prompt_version      = "fp-cv2"     # bump to regenerate everything in a new style (fp-cv2: icon library, railings; vertex engine: "fp-v2")
 max_attempts        = 3
 concurrency         = 3            # plans processed in parallel; the rate limiter keeps calls under quota
 max_long_edge       = 2048
@@ -46,14 +49,40 @@ cache_sources = true               # keep downloaded originals in output/<slug>/
 
 # Published images made earlier are kept (not regenerated) when they came from these prompt versions /
 # models. needs_review entries from them are always retried with the current pipeline.
-keep_published_prompt_versions = ["fp-v1"]
-keep_published_models          = ["gemini-3-pro-image", "gemini-3.1-flash-image"]
+# Empty = the cv engine redraws every plan, replacing the Gemini images. To keep the published Gemini
+# images until a cv redraw of the same plan exists, list them: ["fp-v1", "fp-v2"] / ["gemini-3-pro-image", ...]
+keep_published_prompt_versions = []
+keep_published_models          = []
 
 info_strip          = true                 # print unit details (from plan_context) under the plan
 info_strip_font         = "assets/fonts/Inter-SemiBold.ttf"   # falls back to Arial / DejaVu if missing
 info_strip_font_regular = "assets/fonts/Inter-Regular.ttf"
 include_status_in_strip = false
 show_variant_in_strip   = false            # "(12)" in 99acres names is their index, not the builder's unit type
+
+[cv]
+# OpenCV engine (engine = "cv"). Builder styles live in assets/cv_profiles/<builder>.toml.
+work_scale         = 4             # S0: process at 4x the original size
+render_supersample = 3             # S11: draw at 3x, downscale with LANCZOS (antialiasing without Cairo)
+fixtures           = "icons"       # "icons" (library, homish_enrich/cv/icons.py) | "trace" | "none"
+decor              = true          # a potted plant on balconies (the only item placed without evidence)
+floor_texture      = true          # subtle planks (bedrooms), tiles (wet areas, kitchen), deck (balconies)
+door_swings        = "detected"    # "detected" (only swings drawn in the original) | "inferred" | "none"
+fallback_mode_b    = true          # raster restyle when the vector walls don't match the original
+profiles_dir       = "assets/cv_profiles"
+profile            = ""            # force a profile; empty = by builder name, then by palette, then generic
+debug              = false         # also write stage overlays for published plans (enrich.py --debug)
+publish_svg        = true          # upload the vector SVG next to the PNG (homish.svg_url)
+
+[qa_cv]
+# Deterministic QA (S12). A plan that fails any check goes to review/<key>/ - nothing is guessed.
+min_text_conf       = 0.55   # agreement x OCR confidence per label / dimension
+dim_scale_tolerance = 0.12   # dimension vs drawn room size, at the plan scale (px per ft)
+min_wall_iou        = 0.90   # vector walls vs original wall mask (1 px boundary tolerance)
+max_chamfer_px      = 1.0    # mean wall-outline distance, original pixels
+max_unexplained_ink = 0.03   # share of the drawing's dark ink no scene element explains
+max_unknown_share   = 0.25   # pixels matching no colour layer (unfamiliar drawing style)
+round_trip_min      = 0.9    # share of the scene text OCR reads back from the rendered PNG
 
 [qa]
 min_dim_recall   = 0.8    # share of the original's room dimensions that must appear in the redraw

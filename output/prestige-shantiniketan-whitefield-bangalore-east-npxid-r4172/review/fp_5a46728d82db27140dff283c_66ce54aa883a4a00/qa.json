@@ -18,138 +18,162 @@
     "label": "2 BHK",
     "warnings": []
   },
+  "spec": {
+    "rooms": [
+      {
+        "label": "FOYER",
+        "dimension": "5'6\"X5'3\""
+      },
+      {
+        "label": "BALCONY",
+        "dimension": "5'0\" WIDE"
+      },
+      {
+        "label": "BALCONY",
+        "dimension": "5'0\" WIDE"
+      },
+      {
+        "label": "KITCHEN",
+        "dimension": "8'6\"X10'10\""
+      },
+      {
+        "label": "MASTER BED RM.",
+        "dimension": "11'8\"X14'0\""
+      },
+      {
+        "label": "UTILITY",
+        "dimension": "6'0\" WIDE"
+      },
+      {
+        "label": "DINING",
+        "dimension": "10'4\"X10'10\""
+      },
+      {
+        "label": "TOILET",
+        "dimension": "5'0\"X8'0\""
+      },
+      {
+        "label": "LIVING",
+        "dimension": "11'6\"X20'8\""
+      },
+      {
+        "label": "BED RM. 2",
+        "dimension": "10'0\"X13'0\""
+      },
+      {
+        "label": "TOI.",
+        "dimension": ""
+      }
+    ],
+    "bedrooms": 2,
+    "toilets": 2,
+    "extras": [],
+    "has_entrance_marker": true,
+    "has_north_arrow": false,
+    "text_to_remove": [
+      "1,297SQFT",
+      "SALEABLEAREA",
+      "TypicalFloorTypeB2"
+    ],
+    "readable": false
+  },
   "entry": {
     "plan_id": "5a46728d82db27140dff283c",
     "source_url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/u2rdek1t.jpg",
     "source_sha256": "66ce54aa883a4a003fe74dcec6807f6b2fc0c58c1d294143a24bceda9300a535",
-    "prompt_version": "fp-v1",
-    "model": "gemini-3-pro-image",
-    "attempts": 3,
+    "prompt_version": "fp-cv2",
+    "model": "cv-1",
+    "engine": "cv",
+    "profile": "prestige",
+    "mode": "vector",
+    "attempts": 1,
+    "seconds": 48.82,
+    "created_at": "2026-11-25T11:29:04+00:00",
+    "spec_rooms": 11,
     "qa": {
-      "ocr_match": 0.833,
+      "ocr_match": 1.0,
+      "dims_reference": "geometry",
       "text": "fail",
-      "vision": "fail",
+      "vision": null,
       "plan_details": "pass",
       "bedrooms": 2,
       "toilets": 2,
-      "extras_found": []
+      "extras_found": [],
+      "metrics": {
+        "stroke_split": 2.25,
+        "auto": true,
+        "open_kernel": 9,
+        "wall_iou": 0.9855,
+        "wall_iou_raw": 0.9198,
+        "wall_rects": 48,
+        "wall_tmax": 7.0,
+        "door_gap_px": [
+          10.6,
+          50.7
+        ],
+        "render_px_per_ft": 12.143,
+        "fixtures": 20,
+        "doors": 19,
+        "doors_detected": 9,
+        "windows": 9,
+        "unknown_share": 0.0092,
+        "text_low_conf": 5,
+        "dims_geometry_mismatch": 0,
+        "dims_ambiguous": 2,
+        "round_trip": 1.0,
+        "wall_chamfer_px": 0.239,
+        "unexplained_ink": 0.0364,
+        "rooms": 34,
+        "rooms_unlabelled": 0
+      }
     },
     "status": "needs_review",
     "reasons": [
-      "room dimensions lost: only 67% of the original's dimensions found",
-      "4 dimension values appear that are not in the original",
-      "vision reviewer verdict: fail",
-      "layout differs from the original",
-      "changed: Living room dimension changed from 11'6\" x 20'8\" to 11'6\" x 10'0\"",
-      "changed: Extra door added between Bed Rm-2 and the common Toilet"
-    ],
-    "created_at": "2026-11-19T20:56:08+00:00"
+      "text read with low confidence: 11'8\"X14'0\", 6'0\" WIDE, 5'0\"X8'0\", 10'0\"X13'0\", TOI.",
+      "dimension reading is ambiguous: MASTER BED RM. 11'8\"X14'0\" (or 11'6\"X14'0\"); UTILITY 6'0\" WIDE (or 5'0\" WIDE, 50'0\" WIDE)",
+      "3.6% of the drawing's ink is not explained by the redraw",
+      "1 text item(s) could not be read"
+    ]
   },
-  "attempts": [
-    {
-      "attempt": 1,
-      "error": null,
-      "text": {
-        "pass": false,
-        "ocr_match": 0.917,
-        "dim_recall": 0.8333333333333334,
-        "label_recall": 1.0,
-        "new_dims": 3,
-        "dims_checked": true,
-        "reasons": [
-          "3 dimension values appear that are not in the original"
-        ]
-      },
-      "vision": {
-        "same_layout": true,
-        "room_count_original": 9,
-        "room_count_new": 9,
-        "bedrooms_original": 2,
-        "bedrooms_new": 2,
-        "toilets_original": 2,
-        "toilets_new": 2,
-        "extras_found": [],
-        "missing_or_changed": [],
-        "has_foreign_branding": false,
-        "has_added_text": false,
-        "verdict": "pass"
-      },
-      "reasons": [
-        "3 dimension values appear that are not in the original"
-      ]
+  "qa": {
+    "pass": false,
+    "reasons": [
+      "text read with low confidence: 11'8\"X14'0\", 6'0\" WIDE, 5'0\"X8'0\", 10'0\"X13'0\", TOI.",
+      "dimension reading is ambiguous: MASTER BED RM. 11'8\"X14'0\" (or 11'6\"X14'0\"); UTILITY 6'0\" WIDE (or 5'0\" WIDE, 50'0\" WIDE)",
+      "3.6% of the drawing's ink is not explained by the redraw",
+      "1 text item(s) could not be read"
+    ],
+    "source_mismatch": [],
+    "metrics": {
+      "stroke_split": 2.25,
+      "auto": true,
+      "open_kernel": 9,
+      "wall_iou": 0.9855,
+      "wall_iou_raw": 0.9198,
+      "wall_rects": 48,
+      "wall_tmax": 7.0,
+      "door_gap_px": [
+        10.6,
+        50.7
+      ],
+      "render_px_per_ft": 12.143,
+      "fixtures": 20,
+      "doors": 19,
+      "doors_detected": 9,
+      "windows": 9,
+      "unknown_share": 0.0092,
+      "text_low_conf": 5,
+      "dims_geometry_mismatch": 0,
+      "dims_ambiguous": 2,
+      "round_trip": 1.0,
+      "wall_chamfer_px": 0.239,
+      "unexplained_ink": 0.0364,
+      "rooms": 34,
+      "rooms_unlabelled": 0
     },
-    {
-      "attempt": 2,
-      "error": null,
-      "text": {
-        "pass": false,
-        "ocr_match": 0.917,
-        "dim_recall": 0.8333333333333334,
-        "label_recall": 1.0,
-        "new_dims": 3,
-        "dims_checked": true,
-        "reasons": [
-          "3 dimension values appear that are not in the original"
-        ]
-      },
-      "vision": {
-        "same_layout": true,
-        "room_count_original": 7,
-        "room_count_new": 7,
-        "bedrooms_original": 2,
-        "bedrooms_new": 2,
-        "toilets_original": 2,
-        "toilets_new": 2,
-        "extras_found": [],
-        "missing_or_changed": [],
-        "has_foreign_branding": false,
-        "has_added_text": false,
-        "verdict": "pass"
-      },
-      "reasons": [
-        "3 dimension values appear that are not in the original"
-      ]
-    },
-    {
-      "attempt": 3,
-      "error": null,
-      "text": {
-        "pass": false,
-        "ocr_match": 0.833,
-        "dim_recall": 0.6666666666666666,
-        "label_recall": 1.0,
-        "new_dims": 4,
-        "dims_checked": true,
-        "reasons": [
-          "room dimensions lost: only 67% of the original's dimensions found",
-          "4 dimension values appear that are not in the original"
-        ]
-      },
-      "vision": {
-        "same_layout": false,
-        "room_count_original": 11,
-        "room_count_new": 11,
-        "bedrooms_original": 2,
-        "bedrooms_new": 2,
-        "toilets_original": 2,
-        "toilets_new": 2,
-        "extras_found": [],
-        "missing_or_changed": [
-          "Living room dimension changed from 11'6\" x 20'8\" to 11'6\" x 10'0\"",
-          "Extra door added between Bed Rm-2 and the common Toilet"
-        ],
-        "has_foreign_branding": false,
-        "has_added_text": false,
-        "verdict": "fail"
-      },
-      "reasons": [
-        "room dimensions lost: only 67% of the original's dimensions found",
-        "4 dimension values appear that are not in the original",
-        "vision reviewer verdict: fail",
-        "layout differs from the original",
-        "changed: Living room dimension changed from 11'6\" x 20'8\" to 11'6\" x 10'0\"",
-        "changed: Extra door added between Bed Rm-2 and the common Toilet"
-      ]
-    }
-  ]
+    "bedrooms": 2,
+    "toilets": 2,
+    "extras_found": []
+  },
+  "how_to_fix": "Correct labels/dimensions in scene.json (or set \"verified\": true on a text item), set \"reviewed\": true at the top, then run: python enrich.py <project.json> --rerender"
 }

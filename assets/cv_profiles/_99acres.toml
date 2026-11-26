@@ -1,0 +1,6 @@
+# Shared by every builder profile hosted on 99acres (include = ["_99acres"]).
+[junk]
+brand_words = ["99ACRES", "MAGICBRICKS", "NOBROKER", "HOUSING.COM", "WWW", "HTTP", ".COM"]
+caption_keywords = ["TYPE", "LEVEL", "FLOOR", "SALEABLE", "SUPER", "CARPET", "AREA", "SQFT", "SQ.FT", "SQ FT",
+                    "SQM", "TOWER", "WING", "BLOCK", "UNIT", "PLAN", "BHK", "BED ROOM"]
+# watermark_template = "_99acres_watermark.png"   # build with tools/calibrate_profile.py --watermark

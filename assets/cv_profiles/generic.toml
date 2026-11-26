@@ -1,0 +1,9 @@
+# Fallback for builders without a profile: no colour assumptions beyond "walls are dark".
+# Unknown styles mostly end up in mode B (raster restyle) or review, which is the intended outcome.
+include = ["_99acres"]
+
+[walls]
+auto_stroke = true
+
+[cv]
+fixtures = "none"

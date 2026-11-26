@@ -1,7 +1,11 @@
 """
-Homish enrichment: regenerate 2D floor plans (Vertex AI) + watermark + public GCS links,
+Homish enrichment: redraw 2D floor plans (OpenCV engine, or Vertex AI) + watermark + public GCS links,
 and rewrite overview.description with Gemini 3.8 Flash.
 
+  python enrich.py output/<slug>/project.json --only floorplans --local     # OpenCV redraw, no GCP needed
+  python enrich.py output/<slug>/project.json --only floorplans --debug     # + stage overlays per plan
+  python enrich.py output/<slug>/project.json --rerender            # publish scene.json files a person fixed
+  python enrich.py output/<slug>/project.json --engine vertex       # use the Gemini image models instead
   python enrich.py --check                                          # verify GCP setup (do this first)
   python enrich.py output/<slug>/project.json --dry-run             # what would run, no API spend
   python enrich.py output/<slug>/project.json                       # both stages
@@ -13,7 +17,7 @@ and rewrite overview.description with Gemini 3.8 Flash.
   python enrich.py output/<slug>/project.json --retry-review        # regenerate needs_review images
 
 Reads project.json (never modified) and writes project.homish.json + enrich_manifest.json next to it.
-See PLAN_vertex_enrichment.md for the design and the GCP setup steps.
+See PLAN_cv_floorplan_redraw.md (OpenCV engine) and PLAN_vertex_enrichment.md (GCP setup, Vertex engine).
 """
 
 from __future__ import annotations
@@ -149,7 +153,7 @@ def enrich_project(path: Path, cfg, args, clients: dict) -> dict:
             plan = FloorPlanStage(cfg, homish, out_dir, manifest, force=args.force,
                                   retry_review=args.retry_review).plan_dry_run()
             print(f"  floor plans : {plan['images']} 2D images, {plan['to_generate']} to generate, {plan['cached']} cached")
-            print(f"  image models: {' -> '.join(plan['image_models'])}")
+            print(f"  {'engine' if plan.get('engine') == 'cv' else 'image models'}: {' -> '.join(plan['image_models'])}")
             for j in plan["jobs"]:
                 warn = f"  WARN {'; '.join(j['warnings'])}" if j["warnings"] else ""
                 made = f"  ({j['model']})" if j.get("model") and j["status"] != "new" else ""
@@ -163,11 +167,15 @@ def enrich_project(path: Path, cfg, args, clients: dict) -> dict:
                   f"({len(st.facts)} fact fields)")
         return {"project": name, "dry_run": True}
 
+    # the OpenCV engine needs no Vertex client; only the description stage and the vertex engine do
+    needs_vertex = do_desc or (do_fp and cfg.floorplans["engine"] == "vertex" and not args.rerender)
     vertex = clients.get("vertex")
-    if vertex is None:
+    if vertex is None and needs_vertex:
         from homish_enrich.gcp import VertexClient
         vertex = clients["vertex"] = VertexClient(cfg)
 
+    if (existing := out_dir / "project.homish.json").exists() and args.rerender:
+        homish = json.loads(existing.read_text(encoding="utf-8"))   # keep the other stage's results
     if do_fp:
         uploader = clients.get("uploader")
         if uploader is None:
@@ -177,9 +185,14 @@ def enrich_project(path: Path, cfg, args, clients: dict) -> dict:
             else:
                 from homish_enrich.storage import GCSUploader
                 uploader = clients["uploader"] = GCSUploader(cfg)
-        log.info("%s: floor plans", name)
-        summary["floorplans"] = FloorPlanStage(cfg, homish, out_dir, manifest, vertex=vertex, uploader=uploader,
-                                               force=args.force, retry_review=args.retry_review).run()
+        stage = FloorPlanStage(cfg, homish, out_dir, manifest, vertex=vertex, uploader=uploader,
+                               force=args.force, retry_review=args.retry_review)
+        if args.rerender:
+            log.info("%s: re-render reviewed floor plans", name)
+            summary["floorplans"] = stage.rerender()
+        else:
+            log.info("%s: floor plans (%s engine)", name, cfg.floorplans["engine"])
+            summary["floorplans"] = stage.run()
     if do_desc:
         log.info("%s: description", name)
         try:
@@ -192,7 +205,9 @@ def enrich_project(path: Path, cfg, args, clients: dict) -> dict:
         print(f"\nFloor plans stopped early: {summary['floorplans']['stopped']}\n"
               "Images not finished are retried automatically on the next run.")
     summary["seconds"] = round(time.time() - started, 1)
-    summary["vertex_calls"] = copy.deepcopy(vertex.calls)
+    summary["floorplan_engine"] = cfg.floorplans["engine"]
+    if vertex is not None:
+        summary["vertex_calls"] = copy.deepcopy(vertex.calls)
     if getattr(vertex, "unavailable", None):
         summary["image_models_skipped"] = dict(vertex.unavailable)
     homish.setdefault("meta", {})["enrichment"] = summary
@@ -211,6 +226,10 @@ def main(argv=None) -> int:
     ap.add_argument("--force", action="store_true", help="ignore the manifest cache")
     ap.add_argument("--retry-review", action="store_true", help="regenerate images marked needs_review")
     ap.add_argument("--local", action="store_true", help="save finished images locally instead of uploading to GCS")
+    ap.add_argument("--engine", choices=["cv", "vertex"], help="floor-plan engine (default: [floorplans] engine)")
+    ap.add_argument("--debug", action="store_true", help="cv engine: write stage overlays for every plan")
+    ap.add_argument("--rerender", action="store_true",
+                    help="cv engine: re-render review/<key>/scene.json files marked reviewed, publish if QA passes")
     ap.add_argument("--check", action="store_true", help="verify the GCP setup and exit")
     ap.add_argument("--check-image", action="store_true", help="with --check: also test the image model (1 paid call)")
     ap.add_argument("--project-workers", type=int, default=2,
@@ -226,6 +245,14 @@ def main(argv=None) -> int:
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
     cfg = load_config(args.config)
+    if args.engine:
+        cfg.floorplans["engine"] = args.engine
+    if args.debug:
+        cfg.cv["debug"] = True
+    if args.rerender:
+        if cfg.floorplans["engine"] != "cv":
+            ap.error("--rerender works with the cv engine only")
+        args.only = "floorplans"
     if args.check or args.check_image:
         return run_check(cfg, image_test=args.check_image)
 
@@ -235,8 +262,11 @@ def main(argv=None) -> int:
     clients: dict = {}
     if not args.dry_run:
         # one Vertex client (and its rate limiter + skipped-model list) shared by every project
-        from homish_enrich.gcp import VertexClient
-        clients["vertex"] = VertexClient(cfg)
+        needs_vertex = args.only in (None, "description") or (
+            cfg.floorplans["engine"] == "vertex" and not args.rerender)
+        if needs_vertex:
+            from homish_enrich.gcp import VertexClient
+            clients["vertex"] = VertexClient(cfg)
         if not args.local and args.only in (None, "floorplans"):
             from homish_enrich.storage import GCSUploader
             clients["uploader"] = GCSUploader(cfg)

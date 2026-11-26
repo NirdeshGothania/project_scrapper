@@ -18,134 +18,151 @@
     "label": "3 BHK",
     "warnings": []
   },
+  "spec": {
+    "rooms": [
+      {
+        "label": "TOILET",
+        "dimension": "6'0\"X8'0\""
+      },
+      {
+        "label": "KITCHEN",
+        "dimension": "9'0\"X11'2\""
+      },
+      {
+        "label": "FOYER",
+        "dimension": ""
+      },
+      {
+        "label": "MASTER BED RM.",
+        "dimension": "12'0\"X14'0\""
+      },
+      {
+        "label": "TOILET",
+        "dimension": "6'2\"X8'0\""
+      },
+      {
+        "label": "BED RM-1",
+        "dimension": "11'6\"X14'0\""
+      },
+      {
+        "label": "LIVING",
+        "dimension": "12'6\"X21'2\""
+      },
+      {
+        "label": "BED RM-3",
+        "dimension": "12'6\"X12'6\""
+      }
+    ],
+    "bedrooms": 3,
+    "toilets": 2,
+    "extras": [],
+    "has_entrance_marker": true,
+    "has_north_arrow": false,
+    "text_to_remove": [
+      "1,530SQFT",
+      "BEDRO",
+      "SALEABLEAREA",
+      "TypicalFloorTypeD2"
+    ],
+    "readable": false
+  },
   "entry": {
     "plan_id": "5a46726b82db27140dfeeba1",
     "source_url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/bdrnojdh.jpg",
     "source_sha256": "175d2179c970cd63abddebe07c605d8cf72e994368a912301ba9fad8cbaa57fe",
-    "prompt_version": "fp-v1",
-    "model": "gemini-3-pro-image",
-    "attempts": 3,
+    "prompt_version": "fp-cv2",
+    "model": "cv-1",
+    "engine": "cv",
+    "profile": "prestige",
+    "mode": "vector",
+    "attempts": 1,
+    "seconds": 51.56,
+    "created_at": "2026-11-25T11:30:44+00:00",
+    "spec_rooms": 8,
     "qa": {
       "ocr_match": 1.0,
+      "dims_reference": "geometry",
       "text": "fail",
-      "vision": "fail",
+      "vision": null,
       "plan_details": "pass",
       "bedrooms": 3,
-      "toilets": 4,
-      "extras_found": []
+      "toilets": 2,
+      "extras_found": [],
+      "metrics": {
+        "stroke_split": 2.25,
+        "auto": true,
+        "open_kernel": 9,
+        "wall_iou": 0.9789,
+        "wall_iou_raw": 0.8783,
+        "wall_rects": 54,
+        "wall_tmax": 7.0,
+        "door_gap_px": [
+          8.0,
+          38.4
+        ],
+        "render_px_per_ft": 10.203,
+        "fixtures": 14,
+        "doors": 18,
+        "doors_detected": 10,
+        "windows": 9,
+        "unknown_share": 0.0054,
+        "text_low_conf": 4,
+        "dims_geometry_mismatch": 0,
+        "dims_ambiguous": 1,
+        "round_trip": 1.0,
+        "wall_chamfer_px": 0.398,
+        "unexplained_ink": 0.0126,
+        "rooms": 19,
+        "rooms_unlabelled": 1
+      }
     },
     "status": "needs_review",
     "reasons": [
-      "5 dimension values appear that are not in the original",
-      "vision reviewer verdict: fail",
-      "changed: Servant toilet label and dimension changed from 'TOI. 5'0\"X3'3\"' to 'TOL 5'6\"X3'3\"'"
-    ],
-    "created_at": "2026-11-19T21:00:21+00:00"
+      "text read with low confidence: 6'2\"X8'0\", 12'6\"X21'2\", BED RM-3, 12'6\"X12'6\"",
+      "dimension reading is ambiguous: LIVING 12'6\"X21'2\" (or 12'5\"X21'2\", 12'5\"X21'7\")",
+      "1 room(s) without a readable label",
+      "5 text item(s) could not be read"
+    ]
   },
-  "attempts": [
-    {
-      "attempt": 1,
-      "error": null,
-      "text": {
-        "pass": false,
-        "ocr_match": 1.0,
-        "dim_recall": 1.0,
-        "label_recall": 1.0,
-        "new_dims": 5,
-        "dims_checked": true,
-        "reasons": [
-          "5 dimension values appear that are not in the original"
-        ]
-      },
-      "vision": {
-        "same_layout": true,
-        "room_count_original": 12,
-        "room_count_new": 12,
-        "bedrooms_original": 3,
-        "bedrooms_new": 3,
-        "toilets_original": 4,
-        "toilets_new": 4,
-        "extras_found": [],
-        "missing_or_changed": [
-          "Small toilet near utility has incorrect dimensions: labeled as 5'6\"x8'0\" instead of 5'0\"x3'3\""
-        ],
-        "has_foreign_branding": false,
-        "has_added_text": false,
-        "verdict": "fail"
-      },
-      "reasons": [
-        "5 dimension values appear that are not in the original",
-        "vision reviewer verdict: fail",
-        "changed: Small toilet near utility has incorrect dimensions: labeled as 5'6\"x8'0\" instead of 5'0\"x3'3\""
-      ]
+  "qa": {
+    "pass": false,
+    "reasons": [
+      "text read with low confidence: 6'2\"X8'0\", 12'6\"X21'2\", BED RM-3, 12'6\"X12'6\"",
+      "dimension reading is ambiguous: LIVING 12'6\"X21'2\" (or 12'5\"X21'2\", 12'5\"X21'7\")",
+      "1 room(s) without a readable label",
+      "5 text item(s) could not be read"
+    ],
+    "source_mismatch": [],
+    "metrics": {
+      "stroke_split": 2.25,
+      "auto": true,
+      "open_kernel": 9,
+      "wall_iou": 0.9789,
+      "wall_iou_raw": 0.8783,
+      "wall_rects": 54,
+      "wall_tmax": 7.0,
+      "door_gap_px": [
+        8.0,
+        38.4
+      ],
+      "render_px_per_ft": 10.203,
+      "fixtures": 14,
+      "doors": 18,
+      "doors_detected": 10,
+      "windows": 9,
+      "unknown_share": 0.0054,
+      "text_low_conf": 4,
+      "dims_geometry_mismatch": 0,
+      "dims_ambiguous": 1,
+      "round_trip": 1.0,
+      "wall_chamfer_px": 0.398,
+      "unexplained_ink": 0.0126,
+      "rooms": 19,
+      "rooms_unlabelled": 1
     },
-    {
-      "attempt": 2,
-      "error": null,
-      "text": {
-        "pass": false,
-        "ocr_match": 1.0,
-        "dim_recall": 1.0,
-        "label_recall": 1.0,
-        "new_dims": 5,
-        "dims_checked": true,
-        "reasons": [
-          "5 dimension values appear that are not in the original"
-        ]
-      },
-      "vision": {
-        "same_layout": true,
-        "room_count_original": 14,
-        "room_count_new": 14,
-        "bedrooms_original": 3,
-        "bedrooms_new": 3,
-        "toilets_original": 4,
-        "toilets_new": 4,
-        "extras_found": [],
-        "missing_or_changed": [],
-        "has_foreign_branding": false,
-        "has_added_text": false,
-        "verdict": "pass"
-      },
-      "reasons": [
-        "5 dimension values appear that are not in the original"
-      ]
-    },
-    {
-      "attempt": 3,
-      "error": null,
-      "text": {
-        "pass": false,
-        "ocr_match": 1.0,
-        "dim_recall": 1.0,
-        "label_recall": 1.0,
-        "new_dims": 5,
-        "dims_checked": true,
-        "reasons": [
-          "5 dimension values appear that are not in the original"
-        ]
-      },
-      "vision": {
-        "same_layout": true,
-        "room_count_original": 14,
-        "room_count_new": 14,
-        "bedrooms_original": 3,
-        "bedrooms_new": 3,
-        "toilets_original": 4,
-        "toilets_new": 4,
-        "extras_found": [],
-        "missing_or_changed": [
-          "Servant toilet label and dimension changed from 'TOI. 5'0\"X3'3\"' to 'TOL 5'6\"X3'3\"'"
-        ],
-        "has_foreign_branding": false,
-        "has_added_text": false,
-        "verdict": "fail"
-      },
-      "reasons": [
-        "5 dimension values appear that are not in the original",
-        "vision reviewer verdict: fail",
-        "changed: Servant toilet label and dimension changed from 'TOI. 5'0\"X3'3\"' to 'TOL 5'6\"X3'3\"'"
-      ]
-    }
-  ]
+    "bedrooms": 3,
+    "toilets": 2,
+    "extras_found": []
+  },
+  "how_to_fix": "Correct labels/dimensions in scene.json (or set \"verified\": true on a text item), set \"reviewed\": true at the top, then run: python enrich.py <project.json> --rerender"
 }

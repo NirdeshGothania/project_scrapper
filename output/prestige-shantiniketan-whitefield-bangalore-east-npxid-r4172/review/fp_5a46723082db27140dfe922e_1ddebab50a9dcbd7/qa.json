@@ -1,0 +1,220 @@
+{
+  "plan_context": {
+    "plan_id": "5a46723082db27140dfe922e",
+    "project": "Prestige Shantiniketan",
+    "locality": "Whitefield, Bangalore",
+    "config": "3 BHK Apartment",
+    "property_type": "Apartment",
+    "bedrooms": 3,
+    "unit_kind": "BHK",
+    "toilets": 4,
+    "extras": [
+      "Study",
+      "Servant Room"
+    ],
+    "variant": "11",
+    "area_sqft": 2230.0,
+    "area_label": "2230 sq.ft.",
+    "area_secondary_label": "207.17 sq.m",
+    "area_type": "Super Built-up Area",
+    "construction_status": null,
+    "label": "3 BHK + Study + Servant Room · 4 Toilets",
+    "warnings": []
+  },
+  "spec": {
+    "rooms": [
+      {
+        "label": "UTILITY",
+        "dimension": "11'6\"X5'0\""
+      },
+      {
+        "label": "BALCONY",
+        "dimension": "3'7\" WD."
+      },
+      {
+        "label": "BALCONY",
+        "dimension": "3'7\" WD."
+      },
+      {
+        "label": "DINING",
+        "dimension": "16'0\"X12'0\""
+      },
+      {
+        "label": "TOI.",
+        "dimension": "6'0\"X8'9\""
+      },
+      {
+        "label": "FOYER",
+        "dimension": "6'9\"X6'6\""
+      },
+      {
+        "label": "KITCHEN",
+        "dimension": "11'6\"X11'10\""
+      },
+      {
+        "label": "BED RM-1",
+        "dimension": "13'3\"X16'0\""
+      },
+      {
+        "label": "BED RM-3",
+        "dimension": "12'6\"X11'9\""
+      },
+      {
+        "label": "BED RM-2",
+        "dimension": "15'0\"X12'3\""
+      },
+      {
+        "label": "STUDY",
+        "dimension": "9'6\"X9'6\""
+      },
+      {
+        "label": "LIVING",
+        "dimension": "14'0\"X23'3\""
+      },
+      {
+        "label": "TOI.",
+        "dimension": "6'0\"X8'0\""
+      },
+      {
+        "label": "TOI.",
+        "dimension": "5'0\"X3'6\""
+      },
+      {
+        "label": "TOI.",
+        "dimension": "6'0\"X8'9\""
+      },
+      {
+        "label": "",
+        "dimension": "5'9\"X4'6\""
+      },
+      {
+        "label": "",
+        "dimension": "6'0\"X6'3\""
+      },
+      {
+        "label": "",
+        "dimension": "6'9\"X6'6\""
+      }
+    ],
+    "bedrooms": 3,
+    "toilets": 4,
+    "extras": [
+      "Study"
+    ],
+    "has_entrance_marker": true,
+    "has_north_arrow": false,
+    "text_to_remove": [
+      "2,230SQFT",
+      "BEDROC",
+      "Level2TypeG1",
+      "SALEABLEAREA",
+      "with Study"
+    ],
+    "readable": false
+  },
+  "entry": {
+    "plan_id": "5a46723082db27140dfe922e",
+    "source_url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/0e149w5j.jpg",
+    "source_sha256": "1ddebab50a9dcbd753ceb209e6e42d2faef0182b80e6dbca443c6cba359ea683",
+    "prompt_version": "fp-cv2",
+    "model": "cv-1",
+    "engine": "cv",
+    "profile": "prestige",
+    "mode": "vector",
+    "attempts": 1,
+    "seconds": 51.31,
+    "created_at": "2026-11-25T11:31:45+00:00",
+    "spec_rooms": 18,
+    "qa": {
+      "ocr_match": 1.0,
+      "dims_reference": "geometry",
+      "text": "fail",
+      "vision": null,
+      "plan_details": "pass",
+      "bedrooms": 3,
+      "toilets": 4,
+      "extras_found": [
+        "Study"
+      ],
+      "metrics": {
+        "stroke_split": 2.25,
+        "auto": true,
+        "open_kernel": 9,
+        "wall_iou": 0.9928,
+        "wall_iou_raw": 0.8998,
+        "wall_rects": 67,
+        "wall_tmax": 7.0,
+        "door_gap_px": [
+          8.8,
+          42.2
+        ],
+        "render_px_per_ft": 9.633,
+        "fixtures": 13,
+        "doors": 24,
+        "doors_detected": 13,
+        "windows": 10,
+        "unknown_share": 0.008,
+        "text_low_conf": 2,
+        "dims_geometry_mismatch": 2,
+        "dims_ambiguous": 0,
+        "round_trip": 1.0,
+        "wall_chamfer_px": 0.254,
+        "unexplained_ink": 0.0007,
+        "rooms": 21,
+        "rooms_unlabelled": 4
+      }
+    },
+    "status": "needs_review",
+    "reasons": [
+      "text read with low confidence: 6'0\"X8'9\", 6'0\"X6'3\"",
+      "dimension disagrees with the drawn room: TOI. 6'0\"X8'9\", TOI. 6'0\"X8'9\"",
+      "4 room(s) without a readable label",
+      "2 text item(s) could not be read",
+      "extra room not found on the plan: Servant Room"
+    ]
+  },
+  "qa": {
+    "pass": false,
+    "reasons": [
+      "text read with low confidence: 6'0\"X8'9\", 6'0\"X6'3\"",
+      "dimension disagrees with the drawn room: TOI. 6'0\"X8'9\", TOI. 6'0\"X8'9\"",
+      "4 room(s) without a readable label",
+      "2 text item(s) could not be read",
+      "extra room not found on the plan: Servant Room"
+    ],
+    "source_mismatch": [],
+    "metrics": {
+      "stroke_split": 2.25,
+      "auto": true,
+      "open_kernel": 9,
+      "wall_iou": 0.9928,
+      "wall_iou_raw": 0.8998,
+      "wall_rects": 67,
+      "wall_tmax": 7.0,
+      "door_gap_px": [
+        8.8,
+        42.2
+      ],
+      "render_px_per_ft": 9.633,
+      "fixtures": 13,
+      "doors": 24,
+      "doors_detected": 13,
+      "windows": 10,
+      "unknown_share": 0.008,
+      "text_low_conf": 2,
+      "dims_geometry_mismatch": 2,
+      "dims_ambiguous": 0,
+      "round_trip": 1.0,
+      "wall_chamfer_px": 0.254,
+      "unexplained_ink": 0.0007,
+      "rooms": 21,
+      "rooms_unlabelled": 4
+    },
+    "bedrooms": 3,
+    "toilets": 4,
+    "extras_found": [
+      "Study"
+    ]
+  },
+  "how_to_fix": "Correct labels/dimensions in scene.json (or set \"verified\": true on a text item), set \"reviewed\": true at the top, then run: python enrich.py <project.json> --rerender"
+}

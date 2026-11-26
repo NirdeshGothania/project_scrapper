@@ -13,29 +13,24 @@
       "listings": "ok"
     },
     "enrichment": {
-      "run_at": "2026-11-24T15:30:21+00:00",
+      "run_at": "2026-11-25T11:28:14+00:00",
       "models": {
         "image_models": [
           "gemini-3-pro-image",
           "gemini-3.1-flash-image",
           "gemini-2.5-flash-image"
         ],
-        "text_model": "gemini-3-flash-preview"
+        "text_model": "gemini-3.8-flash"
       },
       "floorplans": {
         "images": 16,
-        "published": 4,
-        "needs_review": 0,
-        "error": 12,
-        "cached": 4,
-        "stopped": "text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Trial / unverified accounts get this for every model). Free options: click 'Verify account' (Billing -> Overview) WITHOUT upgrading, or use a Vertex AI express-mode key with enrich.express.toml. Upgrading costs real money: trial credit no longer pays for Gemini after an upgrade (PLAN_vertex_enrichment.md §14)"
+        "published": 0,
+        "needs_review": 16,
+        "error": 0,
+        "cached": 0
       },
-      "seconds": 17.1,
-      "vertex_calls": {
-        "image": 0,
-        "text": 4,
-        "image_by_model": {}
-      }
+      "seconds": 285.9,
+      "floorplan_engine": "cv"
     }
   },
   "hero": {
@@ -4187,25 +4182,57 @@
             "alt": "2 BHK Flat in Prestige Shantiniketan floor plan 1,165 sqft (108.23 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/avcb3ido.jpg",
             "homish": {
-              "status": "published",
-              "url": "file:///F:/homish_web/project_scrapper/output/prestige-shantiniketan-whitefield-bangalore-east-npxid-r4172/homish_media/projects/4172/floorplans/2bhk-2t-1165sqft-type9_9b133a27.png",
+              "status": "needs_review",
+              "url": null,
               "alt": "2 BHK floor plan, 2 toilets, 1,165 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "2 BHK · 2 Toilets · 1,165 sq.ft",
-              "width": 1200,
-              "height": 1083,
+              "width": null,
+              "height": null,
               "info_strip": true,
-              "model": "gemini-3-pro-image",
-              "prompt_version": "fp-v1",
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
               "qa": {
-                "ocr_match": 0.875,
-                "text": "pass",
-                "vision": "pass",
+                "ocr_match": 1.0,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
                 "plan_details": "pass",
                 "bedrooms": 2,
                 "toilets": 2,
-                "extras_found": []
+                "extras_found": [],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9747,
+                  "wall_iou_raw": 0.8923,
+                  "wall_rects": 45,
+                  "wall_tmax": 7.0,
+                  "door_gap_px": [
+                    10.3,
+                    49.6
+                  ],
+                  "render_px_per_ft": 11.911,
+                  "fixtures": 16,
+                  "doors": 13,
+                  "doors_detected": 8,
+                  "windows": 6,
+                  "unknown_share": 0.0051,
+                  "text_low_conf": 1,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 0,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.341,
+                  "unexplained_ink": 0.0159,
+                  "rooms": 27,
+                  "rooms_unlabelled": 0
+                }
               },
-              "reasons": []
+              "reasons": [
+                "text read with low confidence: 8'1\"X5'6\"",
+                "1 text item(s) could not be read"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -4263,25 +4290,57 @@
             "alt": "2 BHK Flat in Prestige Shantiniketan floor plan 1,254 sqft (116.5 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/kagytar0.jpg",
             "homish": {
-              "status": "published",
-              "url": "file:///F:/homish_web/project_scrapper/output/prestige-shantiniketan-whitefield-bangalore-east-npxid-r4172/homish_media/projects/4172/floorplans/2bhk-2t-1254sqft-type2_a1e3aae0.png",
+              "status": "needs_review",
+              "url": null,
               "alt": "2 BHK floor plan, 2 toilets, 1,254 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "2 BHK · 2 Toilets · 1,254 sq.ft",
-              "width": 1264,
-              "height": 1044,
+              "width": null,
+              "height": null,
               "info_strip": true,
-              "model": "gemini-3-pro-image",
-              "prompt_version": "fp-v1",
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
               "qa": {
                 "ocr_match": 1.0,
-                "text": "pass",
-                "vision": "pass",
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
                 "plan_details": "pass",
                 "bedrooms": 2,
                 "toilets": 2,
-                "extras_found": []
+                "extras_found": [],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9934,
+                  "wall_iou_raw": 0.9087,
+                  "wall_rects": 38,
+                  "wall_tmax": 6.49,
+                  "door_gap_px": [
+                    9.6,
+                    45.9
+                  ],
+                  "render_px_per_ft": 11.01,
+                  "fixtures": 7,
+                  "doors": 10,
+                  "doors_detected": 8,
+                  "windows": 8,
+                  "unknown_share": 0.005,
+                  "text_low_conf": 2,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 1,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.243,
+                  "unexplained_ink": 0.0,
+                  "rooms": 10,
+                  "rooms_unlabelled": 0
+                }
               },
-              "reasons": []
+              "reasons": [
+                "text read with low confidence: BED ROOM 2, 12'0\"X13'0\"",
+                "dimension reading is ambiguous: BED ROOM 2 12'0\"X13'0\" (or 12'0\"X13'9\")"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -4339,19 +4398,59 @@
             "alt": "2 BHK Flat in Prestige Shantiniketan floor plan 1,297 sqft (120.5 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/u2rdek1t.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "2 BHK floor plan, 1,297 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "2 BHK · 1,297 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 1.0,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 2,
+                "toilets": 2,
+                "extras_found": [],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9855,
+                  "wall_iou_raw": 0.9198,
+                  "wall_rects": 48,
+                  "wall_tmax": 7.0,
+                  "door_gap_px": [
+                    10.6,
+                    50.7
+                  ],
+                  "render_px_per_ft": 12.143,
+                  "fixtures": 20,
+                  "doors": 19,
+                  "doors_detected": 9,
+                  "windows": 9,
+                  "unknown_share": 0.0092,
+                  "text_low_conf": 5,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 2,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.239,
+                  "unexplained_ink": 0.0364,
+                  "rooms": 34,
+                  "rooms_unlabelled": 0
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: 11'8\"X14'0\", 6'0\" WIDE, 5'0\"X8'0\", 10'0\"X13'0\", TOI.",
+                "dimension reading is ambiguous: MASTER BED RM. 11'8\"X14'0\" (or 11'6\"X14'0\"); UTILITY 6'0\" WIDE (or 5'0\" WIDE, 50'0\" WIDE)",
+                "3.6% of the drawing's ink is not explained by the redraw",
+                "1 text item(s) could not be read"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -4409,25 +4508,57 @@
             "alt": "2 BHK Flat in Prestige Shantiniketan floor plan 1,359 sqft (126.26 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/rh3vwi6k.jpg",
             "homish": {
-              "status": "published",
-              "url": "file:///F:/homish_web/project_scrapper/output/prestige-shantiniketan-whitefield-bangalore-east-npxid-r4172/homish_media/projects/4172/floorplans/2bhk-2t-1359sqft-type10_129f535a.png",
+              "status": "needs_review",
+              "url": null,
               "alt": "2 BHK floor plan, 2 toilets, 1,359 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "2 BHK · 2 Toilets · 1,359 sq.ft",
-              "width": 1200,
-              "height": 1083,
+              "width": null,
+              "height": null,
               "info_strip": true,
-              "model": "gemini-3-pro-image",
-              "prompt_version": "fp-v1",
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
               "qa": {
                 "ocr_match": 1.0,
-                "text": "pass",
-                "vision": "pass",
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
                 "plan_details": "pass",
                 "bedrooms": 2,
                 "toilets": 2,
-                "extras_found": []
+                "extras_found": [],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9778,
+                  "wall_iou_raw": 0.8848,
+                  "wall_rects": 39,
+                  "wall_tmax": 10.0,
+                  "door_gap_px": [
+                    9.8,
+                    46.8
+                  ],
+                  "render_px_per_ft": 11.709,
+                  "fixtures": 18,
+                  "doors": 12,
+                  "doors_detected": 11,
+                  "windows": 8,
+                  "unknown_share": 0.0064,
+                  "text_low_conf": 1,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 0,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.356,
+                  "unexplained_ink": 0.0097,
+                  "rooms": 17,
+                  "rooms_unlabelled": 0
+                }
               },
-              "reasons": []
+              "reasons": [
+                "text read with low confidence: 3'7\" WD.",
+                "1 text item(s) could not be read"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -4485,25 +4616,58 @@
             "alt": "3 BHK Flat in Prestige Shantiniketan floor plan 1,611 sqft (149.67 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/hph8oqfq.jpg",
             "homish": {
-              "status": "published",
-              "url": "file:///F:/homish_web/project_scrapper/output/prestige-shantiniketan-whitefield-bangalore-east-npxid-r4172/homish_media/projects/4172/floorplans/3bhk-1611sqft-type5_9aebf4be.png",
+              "status": "needs_review",
+              "url": null,
               "alt": "3 BHK floor plan, 1,611 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "3 BHK · 1,611 sq.ft",
-              "width": 1264,
-              "height": 1044,
+              "width": null,
+              "height": null,
               "info_strip": true,
-              "model": "gemini-3-pro-image",
-              "prompt_version": "fp-v1",
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
               "qa": {
                 "ocr_match": 1.0,
-                "text": "pass",
-                "vision": "pass",
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
                 "plan_details": "pass",
                 "bedrooms": 3,
-                "toilets": 4,
-                "extras_found": []
+                "toilets": 3,
+                "extras_found": [],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9685,
+                  "wall_iou_raw": 0.8642,
+                  "wall_rects": 56,
+                  "wall_tmax": 8.0,
+                  "door_gap_px": [
+                    10.3,
+                    49.5
+                  ],
+                  "render_px_per_ft": 11.632,
+                  "fixtures": 12,
+                  "doors": 17,
+                  "doors_detected": 9,
+                  "windows": 9,
+                  "unknown_share": 0.0056,
+                  "text_low_conf": 1,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 0,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.458,
+                  "unexplained_ink": 0.0001,
+                  "rooms": 17,
+                  "rooms_unlabelled": 1
+                }
               },
-              "reasons": []
+              "reasons": [
+                "text read with low confidence: TOI.",
+                "1 room(s) without a readable label",
+                "1 text item(s) could not be read"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -4561,19 +4725,59 @@
             "alt": "3 BHK Flat in Prestige Shantiniketan floor plan 1,757 sqft (163.23 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/reo6dzg6.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "3 BHK floor plan, 1,757 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "3 BHK · 1,757 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 0.857,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 3,
+                "toilets": 2,
+                "extras_found": [],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9754,
+                  "wall_iou_raw": 0.89,
+                  "wall_rects": 57,
+                  "wall_tmax": 8.0,
+                  "door_gap_px": [
+                    10.0,
+                    48.1
+                  ],
+                  "render_px_per_ft": 11.991,
+                  "fixtures": 13,
+                  "doors": 23,
+                  "doors_detected": 12,
+                  "windows": 11,
+                  "unknown_share": 0.0063,
+                  "text_low_conf": 1,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 0,
+                  "round_trip": 0.857,
+                  "wall_chamfer_px": 0.396,
+                  "unexplained_ink": 0.0114,
+                  "rooms": 31,
+                  "rooms_unlabelled": 1
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: 11'6\"X14'0\"",
+                "rendered text does not read back: BAL., 3'7\" WD., 6'0\"X8'0\"",
+                "1 room(s) without a readable label",
+                "1 text item(s) could not be read"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -4631,19 +4835,59 @@
             "alt": "3 BHK Flat in Prestige Shantiniketan floor plan 1,830 sqft (170.01 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/bdrnojdh.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "3 BHK floor plan, 1,830 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "3 BHK · 1,830 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 1.0,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 3,
+                "toilets": 2,
+                "extras_found": [],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9789,
+                  "wall_iou_raw": 0.8783,
+                  "wall_rects": 54,
+                  "wall_tmax": 7.0,
+                  "door_gap_px": [
+                    8.0,
+                    38.4
+                  ],
+                  "render_px_per_ft": 10.203,
+                  "fixtures": 14,
+                  "doors": 18,
+                  "doors_detected": 10,
+                  "windows": 9,
+                  "unknown_share": 0.0054,
+                  "text_low_conf": 4,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 1,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.398,
+                  "unexplained_ink": 0.0126,
+                  "rooms": 19,
+                  "rooms_unlabelled": 1
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: 6'2\"X8'0\", 12'6\"X21'2\", BED RM-3, 12'6\"X12'6\"",
+                "dimension reading is ambiguous: LIVING 12'6\"X21'2\" (or 12'5\"X21'2\", 12'5\"X21'7\")",
+                "1 room(s) without a readable label",
+                "5 text item(s) could not be read"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -4701,19 +4945,60 @@
             "alt": "3 BHK Flat in Prestige Shantiniketan floor plan 1,882 sqft (174.84 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/7te1jwex.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "3 BHK floor plan, 1,882 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "3 BHK · 1,882 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 1.0,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 0,
+                "toilets": 0,
+                "extras_found": [],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9755,
+                  "wall_iou_raw": 0.818,
+                  "wall_rects": 58,
+                  "wall_tmax": 6.0,
+                  "door_gap_px": [
+                    7.1,
+                    34.1
+                  ],
+                  "render_px_per_ft": 7.571,
+                  "fixtures": 8,
+                  "doors": 22,
+                  "doors_detected": 9,
+                  "windows": 12,
+                  "unknown_share": 0.0075,
+                  "text_low_conf": 2,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 1,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.392,
+                  "unexplained_ink": 0.0015,
+                  "rooms": 16,
+                  "rooms_unlabelled": 8
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: 21'2\"X13'2\", 13'0\"X10'0\"",
+                "dimension reading is ambiguous: LIVING 21'2\"X13'2\" (or 21'3\"X13'2\", 21'2\"X13'7\")",
+                "8 room(s) without a readable label",
+                "7 text item(s) could not be read",
+                "redraw reads 0 bedrooms, listing says 3"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -4771,19 +5056,62 @@
             "alt": "3 BHK Flat in Prestige Shantiniketan floor plan 2,137 sqft (198.53 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/6q4wjrkc.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "3 BHK + Study floor plan, 4 toilets, 2,137 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "3 BHK + Study · 4 Toilets · 2,137 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 1.0,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 3,
+                "toilets": 4,
+                "extras_found": [
+                  "Study"
+                ],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.983,
+                  "wall_iou_raw": 0.8959,
+                  "wall_rects": 67,
+                  "wall_tmax": 7.0,
+                  "door_gap_px": [
+                    8.1,
+                    39.1
+                  ],
+                  "render_px_per_ft": 9.657,
+                  "fixtures": 16,
+                  "doors": 23,
+                  "doors_detected": 15,
+                  "windows": 12,
+                  "unknown_share": 0.0076,
+                  "text_low_conf": 4,
+                  "dims_geometry_mismatch": 2,
+                  "dims_ambiguous": 4,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.361,
+                  "unexplained_ink": 0.0007,
+                  "rooms": 21,
+                  "rooms_unlabelled": 4
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: 6'9\"X8'6\", 6'1\"X8'9\", 14'0\"X28'3\", 6'0\"X8'1\"",
+                "dimension disagrees with the drawn room: TOI. 6'1\"X8'9\", TOI. 6'0\"X8'1\"",
+                "dimension reading is ambiguous: FOYER 6'9\"X8'6\" (or 8'9\"X8'6\"); TOI. 6'1\"X8'9\" (or 60'1\"X8'9\", 6'0\"X8'9\"); LIVING 14'0\"X28'3\" (or 14'0\"X23'3\")",
+                "4 room(s) without a readable label",
+                "3 text item(s) could not be read"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -4843,19 +5171,60 @@
             "alt": "3 BHK Flat in Prestige Shantiniketan floor plan 2,171 sqft (201.69 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/bzkw2cus.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "3 BHK + Study + Servant Room floor plan, 4 toilets, 2,171 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "3 BHK + Study + Servant Room · 4 Toilets · 2,171 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 1.0,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 3,
+                "toilets": 0,
+                "extras_found": [],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9953,
+                  "wall_iou_raw": 0.8498,
+                  "wall_rects": 67,
+                  "wall_tmax": 6.0,
+                  "door_gap_px": [
+                    7.4,
+                    35.6
+                  ],
+                  "render_px_per_ft": 7.905,
+                  "fixtures": 9,
+                  "doors": 28,
+                  "doors_detected": 13,
+                  "windows": 12,
+                  "unknown_share": 0.0064,
+                  "text_low_conf": 4,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 0,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.342,
+                  "unexplained_ink": 0.0023,
+                  "rooms": 23,
+                  "rooms_unlabelled": 5
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: 10'2\"X12'0\", 21'0\"X1'2\", 11'0\"X24'5\", SIT UP",
+                "5 room(s) without a readable label",
+                "7 text item(s) could not be read",
+                "redraw reads 0 toilets, listing says 4",
+                "extra room not found on the plan: Study, Servant Room"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -4916,19 +5285,60 @@
             "alt": "3 BHK Flat in Prestige Shantiniketan floor plan 2,215 sqft (205.78 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/b6y03ell.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "3 BHK floor plan, 2,215 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "3 BHK · 2,215 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 1.0,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 3,
+                "toilets": 3,
+                "extras_found": [
+                  "Study"
+                ],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9851,
+                  "wall_iou_raw": 0.854,
+                  "wall_rects": 65,
+                  "wall_tmax": 6.0,
+                  "door_gap_px": [
+                    7.5,
+                    36.1
+                  ],
+                  "render_px_per_ft": 9.354,
+                  "fixtures": 13,
+                  "doors": 24,
+                  "doors_detected": 13,
+                  "windows": 13,
+                  "unknown_share": 0.0073,
+                  "text_low_conf": 1,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 0,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.34,
+                  "unexplained_ink": 0.005,
+                  "rooms": 25,
+                  "rooms_unlabelled": 2
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: 5'0\" WD.",
+                "2 room(s) without a readable label",
+                "12 text item(s) could not be read"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -4986,19 +5396,62 @@
             "alt": "3 BHK Flat in Prestige Shantiniketan floor plan 2,230 sqft (207.17 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/0e149w5j.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "3 BHK + Study + Servant Room floor plan, 4 toilets, 2,230 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "3 BHK + Study + Servant Room · 4 Toilets · 2,230 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 1.0,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 3,
+                "toilets": 4,
+                "extras_found": [
+                  "Study"
+                ],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9928,
+                  "wall_iou_raw": 0.8998,
+                  "wall_rects": 67,
+                  "wall_tmax": 7.0,
+                  "door_gap_px": [
+                    8.8,
+                    42.2
+                  ],
+                  "render_px_per_ft": 9.633,
+                  "fixtures": 13,
+                  "doors": 24,
+                  "doors_detected": 13,
+                  "windows": 10,
+                  "unknown_share": 0.008,
+                  "text_low_conf": 2,
+                  "dims_geometry_mismatch": 2,
+                  "dims_ambiguous": 0,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.254,
+                  "unexplained_ink": 0.0007,
+                  "rooms": 21,
+                  "rooms_unlabelled": 4
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: 6'0\"X8'9\", 6'0\"X6'3\"",
+                "dimension disagrees with the drawn room: TOI. 6'0\"X8'9\", TOI. 6'0\"X8'9\"",
+                "4 room(s) without a readable label",
+                "2 text item(s) could not be read",
+                "extra room not found on the plan: Servant Room"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -5059,19 +5512,62 @@
             "alt": "3 BHK Flat in Prestige Shantiniketan floor plan 2,292 sqft (212.93 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/u8f2gkt0.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "3 BHK floor plan, 2,292 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "3 BHK · 2,292 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 0.933,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 3,
+                "toilets": 4,
+                "extras_found": [
+                  "Study"
+                ],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9995,
+                  "wall_iou_raw": 0.9094,
+                  "wall_rects": 77,
+                  "wall_tmax": 6.5,
+                  "door_gap_px": [
+                    7.5,
+                    36.1
+                  ],
+                  "render_px_per_ft": 8.658,
+                  "fixtures": 16,
+                  "doors": 28,
+                  "doors_detected": 14,
+                  "windows": 9,
+                  "unknown_share": 0.0064,
+                  "text_low_conf": 3,
+                  "dims_geometry_mismatch": 1,
+                  "dims_ambiguous": 1,
+                  "round_trip": 0.933,
+                  "wall_chamfer_px": 0.282,
+                  "unexplained_ink": 0.0003,
+                  "rooms": 22,
+                  "rooms_unlabelled": 2
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: 16'0\"X12'0\", 6'0\"X8'0\", 5'0\"X3'6\"",
+                "dimension disagrees with the drawn room: BED RM. 3 12'6\"X11'9\"",
+                "dimension reading is ambiguous: DINING 16'0\"X12'0\" (or 16'0\"X2'0\", 16'0\"X20'0\")",
+                "2 room(s) without a readable label",
+                "2 text item(s) could not be read"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -5129,19 +5625,60 @@
             "alt": "4 BHK Flat in Prestige Shantiniketan floor plan 2,912 sqft (270.53 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/jh0fuehg.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "4 BHK floor plan, 2,912 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "4 BHK · 2,912 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 1.0,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 4,
+                "toilets": 4,
+                "extras_found": [
+                  "Dress Room"
+                ],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9633,
+                  "wall_iou_raw": 0.8193,
+                  "wall_rects": 76,
+                  "wall_tmax": 6.0,
+                  "door_gap_px": [
+                    7.2,
+                    34.6
+                  ],
+                  "render_px_per_ft": 8.779,
+                  "fixtures": 27,
+                  "doors": 30,
+                  "doors_detected": 16,
+                  "windows": 14,
+                  "unknown_share": 0.0069,
+                  "text_low_conf": 3,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 0,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.374,
+                  "unexplained_ink": 0.0005,
+                  "rooms": 26,
+                  "rooms_unlabelled": 1
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: TOI., TOI., 10'2\"X6'8\"",
+                "1 room(s) without a readable label",
+                "4 text item(s) could not be read"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -5191,19 +5728,64 @@
             "alt": "4 BHK Flat in Prestige Shantiniketan floor plan 3,039 sqft (282.33 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/jmrmy1dm.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "4 BHK + Servant Room floor plan, 6 toilets, 3,039 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "4 BHK + Servant Room · 6 Toilets · 3,039 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 1.0,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 4,
+                "toilets": 1,
+                "extras_found": [
+                  "Dress Room"
+                ],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9824,
+                  "wall_iou_raw": 0.8417,
+                  "wall_rects": 75,
+                  "wall_tmax": 5.6,
+                  "door_gap_px": [
+                    7.2,
+                    34.4
+                  ],
+                  "render_px_per_ft": 8.146,
+                  "fixtures": 28,
+                  "doors": 33,
+                  "doors_detected": 17,
+                  "windows": 16,
+                  "unknown_share": 0.0068,
+                  "text_low_conf": 3,
+                  "dims_geometry_mismatch": 2,
+                  "dims_ambiguous": 1,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.349,
+                  "unexplained_ink": 0.0027,
+                  "rooms": 27,
+                  "rooms_unlabelled": 4
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: 14'8\"X18'3\", 12'0\"X5'0\", 16'0\"X14'0\"",
+                "dimension disagrees with the drawn room: DRESS 12'0\"X5'0\", KITCHEN 16'0\"X14'0\"",
+                "dimension reading is ambiguous: DRESS 12'0\"X5'0\" (or 10'0\"X5'0\", 12'0\"X50'0\")",
+                "4 room(s) without a readable label",
+                "6 text item(s) could not be read",
+                "redraw reads 1 toilets, listing says 6",
+                "extra room not found on the plan: Servant Room"
+              ],
+              "svg_url": null
             }
           }
         ],
@@ -5255,19 +5837,60 @@
             "alt": "4 BHK Flat in Prestige Shantiniketan floor plan 3,122 sqft (290.04 sqm)",
             "url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/w4ckrcrk.jpg",
             "homish": {
-              "status": "error",
+              "status": "needs_review",
               "url": null,
               "alt": "4 BHK floor plan, 3,122 sq.ft super built-up, Prestige Shantiniketan, Whitefield",
               "caption": "4 BHK · 3,122 sq.ft",
               "width": null,
               "height": null,
               "info_strip": true,
-              "model": null,
-              "prompt_version": null,
-              "qa": null,
+              "model": "cv-1",
+              "prompt_version": "fp-cv2",
+              "qa": {
+                "ocr_match": 1.0,
+                "dims_reference": "geometry",
+                "text": "fail",
+                "vision": null,
+                "plan_details": "pass",
+                "bedrooms": 4,
+                "toilets": 1,
+                "extras_found": [
+                  "Dress Room"
+                ],
+                "metrics": {
+                  "stroke_split": 2.25,
+                  "auto": true,
+                  "open_kernel": 9,
+                  "wall_iou": 0.9623,
+                  "wall_iou_raw": 0.8083,
+                  "wall_rects": 71,
+                  "wall_tmax": 6.0,
+                  "door_gap_px": [
+                    6.5,
+                    31.1
+                  ],
+                  "render_px_per_ft": 8.006,
+                  "fixtures": 24,
+                  "doors": 30,
+                  "doors_detected": 18,
+                  "windows": 14,
+                  "unknown_share": 0.007,
+                  "text_low_conf": 4,
+                  "dims_geometry_mismatch": 0,
+                  "dims_ambiguous": 0,
+                  "round_trip": 1.0,
+                  "wall_chamfer_px": 0.519,
+                  "unexplained_ink": 0.0033,
+                  "rooms": 28,
+                  "rooms_unlabelled": 4
+                }
+              },
               "reasons": [
-                "AccessError: text generation: HTTP 403 - 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}\n  -> Google is refusing Gemini calls for this billing account (Free Tria"
-              ]
+                "text read with low confidence: 10'0\"X5'0\", 14'0\"X18'3\", 12'8\"X14'0\", 7'0\"X7'3\"",
+                "4 room(s) without a readable label",
+                "7 text item(s) could not be read"
+              ],
+              "svg_url": null
             }
           }
         ],

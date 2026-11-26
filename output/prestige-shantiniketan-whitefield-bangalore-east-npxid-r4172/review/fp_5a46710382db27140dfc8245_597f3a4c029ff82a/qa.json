@@ -1,0 +1,205 @@
+{
+  "plan_context": {
+    "plan_id": "5a46710382db27140dfc8245",
+    "project": "Prestige Shantiniketan",
+    "locality": "Whitefield, Bangalore",
+    "config": "4 BHK Apartment",
+    "property_type": "Apartment",
+    "bedrooms": 4,
+    "unit_kind": "BHK",
+    "toilets": 6,
+    "extras": [
+      "Servant Room"
+    ],
+    "variant": "7",
+    "area_sqft": 3039.0,
+    "area_label": "3039 sq.ft.",
+    "area_secondary_label": "282.33 sq.m",
+    "area_type": "Super Built-up Area",
+    "construction_status": null,
+    "label": "4 BHK + Servant Room · 6 Toilets",
+    "warnings": []
+  },
+  "spec": {
+    "rooms": [
+      {
+        "label": "BALCONY",
+        "dimension": "3'7\" WIDE"
+      },
+      {
+        "label": "FOYER",
+        "dimension": ""
+      },
+      {
+        "label": "BALCONY",
+        "dimension": "3'7\" WIDE"
+      },
+      {
+        "label": "UTILITY",
+        "dimension": "3'7\" WIDE"
+      },
+      {
+        "label": "LIVING",
+        "dimension": ""
+      },
+      {
+        "label": "BEDROOM 4",
+        "dimension": "12'8\"X14'0\""
+      },
+      {
+        "label": "BED ROOM 2",
+        "dimension": "18'3\"X12'0\""
+      },
+      {
+        "label": "M BED RM.",
+        "dimension": "14'8\"X18'3\""
+      },
+      {
+        "label": "DRESS",
+        "dimension": "12'0\"X5'0\""
+      },
+      {
+        "label": "BEDROOM 3",
+        "dimension": "12'6\"X14'0\""
+      },
+      {
+        "label": "DINING",
+        "dimension": ""
+      },
+      {
+        "label": "KITCHEN",
+        "dimension": "16'0\"X14'0\""
+      },
+      {
+        "label": "TOILET",
+        "dimension": ""
+      },
+      {
+        "label": "",
+        "dimension": "7'8\"X7'3\""
+      }
+    ],
+    "bedrooms": 4,
+    "toilets": 1,
+    "extras": [
+      "Dress Room"
+    ],
+    "has_entrance_marker": true,
+    "has_north_arrow": false,
+    "text_to_remove": [
+      "3039SQFT",
+      "Level2TypeH1",
+      "SALEABLEAREA"
+    ],
+    "readable": false
+  },
+  "entry": {
+    "plan_id": "5a46710382db27140dfc8245",
+    "source_url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/jmrmy1dm.jpg",
+    "source_sha256": "597f3a4c029ff82a315f606abac34e7c23988e950c9f62e50f4d8aac3f19d501",
+    "prompt_version": "fp-cv2",
+    "model": "cv-1",
+    "engine": "cv",
+    "profile": "prestige",
+    "mode": "vector",
+    "attempts": 1,
+    "seconds": 46.87,
+    "created_at": "2026-11-25T11:32:36+00:00",
+    "spec_rooms": 14,
+    "qa": {
+      "ocr_match": 1.0,
+      "dims_reference": "geometry",
+      "text": "fail",
+      "vision": null,
+      "plan_details": "pass",
+      "bedrooms": 4,
+      "toilets": 1,
+      "extras_found": [
+        "Dress Room"
+      ],
+      "metrics": {
+        "stroke_split": 2.25,
+        "auto": true,
+        "open_kernel": 9,
+        "wall_iou": 0.9824,
+        "wall_iou_raw": 0.8417,
+        "wall_rects": 75,
+        "wall_tmax": 5.6,
+        "door_gap_px": [
+          7.2,
+          34.4
+        ],
+        "render_px_per_ft": 8.146,
+        "fixtures": 28,
+        "doors": 33,
+        "doors_detected": 17,
+        "windows": 16,
+        "unknown_share": 0.0068,
+        "text_low_conf": 3,
+        "dims_geometry_mismatch": 2,
+        "dims_ambiguous": 1,
+        "round_trip": 1.0,
+        "wall_chamfer_px": 0.349,
+        "unexplained_ink": 0.0027,
+        "rooms": 27,
+        "rooms_unlabelled": 4
+      }
+    },
+    "status": "needs_review",
+    "reasons": [
+      "text read with low confidence: 14'8\"X18'3\", 12'0\"X5'0\", 16'0\"X14'0\"",
+      "dimension disagrees with the drawn room: DRESS 12'0\"X5'0\", KITCHEN 16'0\"X14'0\"",
+      "dimension reading is ambiguous: DRESS 12'0\"X5'0\" (or 10'0\"X5'0\", 12'0\"X50'0\")",
+      "4 room(s) without a readable label",
+      "6 text item(s) could not be read",
+      "redraw reads 1 toilets, listing says 6",
+      "extra room not found on the plan: Servant Room"
+    ]
+  },
+  "qa": {
+    "pass": false,
+    "reasons": [
+      "text read with low confidence: 14'8\"X18'3\", 12'0\"X5'0\", 16'0\"X14'0\"",
+      "dimension disagrees with the drawn room: DRESS 12'0\"X5'0\", KITCHEN 16'0\"X14'0\"",
+      "dimension reading is ambiguous: DRESS 12'0\"X5'0\" (or 10'0\"X5'0\", 12'0\"X50'0\")",
+      "4 room(s) without a readable label",
+      "6 text item(s) could not be read",
+      "redraw reads 1 toilets, listing says 6",
+      "extra room not found on the plan: Servant Room"
+    ],
+    "source_mismatch": [],
+    "metrics": {
+      "stroke_split": 2.25,
+      "auto": true,
+      "open_kernel": 9,
+      "wall_iou": 0.9824,
+      "wall_iou_raw": 0.8417,
+      "wall_rects": 75,
+      "wall_tmax": 5.6,
+      "door_gap_px": [
+        7.2,
+        34.4
+      ],
+      "render_px_per_ft": 8.146,
+      "fixtures": 28,
+      "doors": 33,
+      "doors_detected": 17,
+      "windows": 16,
+      "unknown_share": 0.0068,
+      "text_low_conf": 3,
+      "dims_geometry_mismatch": 2,
+      "dims_ambiguous": 1,
+      "round_trip": 1.0,
+      "wall_chamfer_px": 0.349,
+      "unexplained_ink": 0.0027,
+      "rooms": 27,
+      "rooms_unlabelled": 4
+    },
+    "bedrooms": 4,
+    "toilets": 1,
+    "extras_found": [
+      "Dress Room"
+    ]
+  },
+  "how_to_fix": "Correct labels/dimensions in scene.json (or set \"verified\": true on a text item), set \"reviewed\": true at the top, then run: python enrich.py <project.json> --rerender"
+}

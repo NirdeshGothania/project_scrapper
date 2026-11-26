@@ -1,0 +1,177 @@
+{
+  "plan_context": {
+    "plan_id": "5a46723082db27140dfe922d",
+    "project": "Prestige Shantiniketan",
+    "locality": "Whitefield, Bangalore",
+    "config": "3 BHK Apartment",
+    "property_type": "Apartment",
+    "bedrooms": 3,
+    "unit_kind": "BHK",
+    "toilets": 4,
+    "extras": [
+      "Study",
+      "Servant Room"
+    ],
+    "variant": "12",
+    "area_sqft": 2171.0,
+    "area_label": "2171 sq.ft.",
+    "area_secondary_label": "201.69 sq.m",
+    "area_type": "Super Built-up Area",
+    "construction_status": null,
+    "label": "3 BHK + Study + Servant Room · 4 Toilets",
+    "warnings": []
+  },
+  "spec": {
+    "rooms": [
+      {
+        "label": "KITCHEN",
+        "dimension": ""
+      },
+      {
+        "label": "MASTER BED",
+        "dimension": "10'2\"X12'0\""
+      },
+      {
+        "label": "UTILITY",
+        "dimension": ""
+      },
+      {
+        "label": "LIVING",
+        "dimension": "21'0\"X1'2\""
+      },
+      {
+        "label": "DINING",
+        "dimension": ""
+      },
+      {
+        "label": "BED RM-2",
+        "dimension": "12'0\"X14'0\""
+      },
+      {
+        "label": "BED RM. 3",
+        "dimension": "11'0\"X24'5\""
+      },
+      {
+        "label": "SIT UP",
+        "dimension": ""
+      },
+      {
+        "label": "",
+        "dimension": "1'0\"X4'0\""
+      }
+    ],
+    "bedrooms": 3,
+    "toilets": 0,
+    "extras": [],
+    "has_entrance_marker": true,
+    "has_north_arrow": false,
+    "text_to_remove": [
+      "2171 SQFT",
+      "Level2TypeF1",
+      "SALEABLEAREA",
+      "WithStudy"
+    ],
+    "readable": false
+  },
+  "entry": {
+    "plan_id": "5a46723082db27140dfe922d",
+    "source_url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/bzkw2cus.jpg",
+    "source_sha256": "297c49104534e32ac232e675789a73963ef5bb090863499537bfe01ca259511b",
+    "prompt_version": "fp-cv2",
+    "model": "cv-1",
+    "engine": "cv",
+    "profile": "prestige",
+    "mode": "vector",
+    "attempts": 1,
+    "seconds": 52.81,
+    "created_at": "2026-11-25T11:31:35+00:00",
+    "spec_rooms": 9,
+    "qa": {
+      "ocr_match": 1.0,
+      "dims_reference": "geometry",
+      "text": "fail",
+      "vision": null,
+      "plan_details": "pass",
+      "bedrooms": 3,
+      "toilets": 0,
+      "extras_found": [],
+      "metrics": {
+        "stroke_split": 2.25,
+        "auto": true,
+        "open_kernel": 9,
+        "wall_iou": 0.9953,
+        "wall_iou_raw": 0.8498,
+        "wall_rects": 67,
+        "wall_tmax": 6.0,
+        "door_gap_px": [
+          7.4,
+          35.6
+        ],
+        "render_px_per_ft": 7.905,
+        "fixtures": 9,
+        "doors": 28,
+        "doors_detected": 13,
+        "windows": 12,
+        "unknown_share": 0.0064,
+        "text_low_conf": 4,
+        "dims_geometry_mismatch": 0,
+        "dims_ambiguous": 0,
+        "round_trip": 1.0,
+        "wall_chamfer_px": 0.342,
+        "unexplained_ink": 0.0023,
+        "rooms": 23,
+        "rooms_unlabelled": 5
+      }
+    },
+    "status": "needs_review",
+    "reasons": [
+      "text read with low confidence: 10'2\"X12'0\", 21'0\"X1'2\", 11'0\"X24'5\", SIT UP",
+      "5 room(s) without a readable label",
+      "7 text item(s) could not be read",
+      "redraw reads 0 toilets, listing says 4",
+      "extra room not found on the plan: Study, Servant Room"
+    ]
+  },
+  "qa": {
+    "pass": false,
+    "reasons": [
+      "text read with low confidence: 10'2\"X12'0\", 21'0\"X1'2\", 11'0\"X24'5\", SIT UP",
+      "5 room(s) without a readable label",
+      "7 text item(s) could not be read",
+      "redraw reads 0 toilets, listing says 4",
+      "extra room not found on the plan: Study, Servant Room"
+    ],
+    "source_mismatch": [],
+    "metrics": {
+      "stroke_split": 2.25,
+      "auto": true,
+      "open_kernel": 9,
+      "wall_iou": 0.9953,
+      "wall_iou_raw": 0.8498,
+      "wall_rects": 67,
+      "wall_tmax": 6.0,
+      "door_gap_px": [
+        7.4,
+        35.6
+      ],
+      "render_px_per_ft": 7.905,
+      "fixtures": 9,
+      "doors": 28,
+      "doors_detected": 13,
+      "windows": 12,
+      "unknown_share": 0.0064,
+      "text_low_conf": 4,
+      "dims_geometry_mismatch": 0,
+      "dims_ambiguous": 0,
+      "round_trip": 1.0,
+      "wall_chamfer_px": 0.342,
+      "unexplained_ink": 0.0023,
+      "rooms": 23,
+      "rooms_unlabelled": 5
+    },
+    "bedrooms": 3,
+    "toilets": 0,
+    "extras_found": []
+  },
+  "how_to_fix": "Correct labels/dimensions in scene.json (or set \"verified\": true on a text item), set \"reviewed\": true at the top, then run: python enrich.py <project.json> --rerender"
+}

@@ -1,0 +1,23 @@
+# Prestige Group plans as hosted on 99acres: black walls, blue windows, tiled / striped floors,
+# purple-grey furniture, green "N BED ROOM" side banner, red entrance triangle.
+# Tuned on the 16 Prestige Shantiniketan plans (output/prestige-shantiniketan-.../raw/floorplan_src/).
+include = ["_99acres"]
+match_builders = ["prestige"]
+
+[layers]
+wall_L_max = 40
+wall_chroma_max = 25
+thin_L_max = 70
+window_hue = [95, 125]
+window_sat_min = 70
+
+[walls]
+min_stroke_px = 2.25
+auto_stroke = true
+
+[openings]
+door_min_x_wall = 2.5
+door_max_x_wall = 12.0
+
+[text]
+ocr_scales = [1.0, 2.0, 3.0]

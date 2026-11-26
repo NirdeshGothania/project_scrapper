@@ -182,10 +182,15 @@ class WatermarkTest(unittest.TestCase):
 
 
 class FloorPlanPipelineTest(unittest.TestCase):
+    """The Vertex (Gemini) engine. enrich.config.toml now defaults to the cv engine, so these pin the
+    engine and the settings the vertex flow was built with."""
+
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.cfg = load_config()
-        self.cfg.floorplans["concurrency"] = 1
+        self.cfg.floorplans.update(engine="vertex", prompt_version="fp-v2", concurrency=1,
+                                   keep_published_prompt_versions=["fp-v1"],
+                                   keep_published_models=["gemini-3-pro-image", "gemini-3.1-flash-image"])
         self.src = synthetic_plan()
         self._orig_download = fp_mod.download
         fp_mod.download = lambda url, retries=3: self.src
@@ -310,6 +315,121 @@ class FloorPlanPipelineTest(unittest.TestCase):
         self.assertEqual(rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]["status"], "error")
         _, s2, _ = self.run_stage(FakeVertex("good"))                         # next run retries it
         self.assertEqual(s2["published"], 1, s2)
+
+
+class CvFloorPlanStageTest(unittest.TestCase):
+    """[floorplans] engine = "cv": the OpenCV engine inside the real stage (no Vertex client at all)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(ROOT / "tests"))
+        from test_cv import synthetic_prestige_plan
+        cls.plan_src, _ = synthetic_prestige_plan()
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.cfg = load_config()
+        self.cfg.floorplans.update(engine="cv", prompt_version="fp-cv2", concurrency=1)
+        self.src = self.plan_src
+        self._orig_download = fp_mod.download
+        fp_mod.download = lambda url, retries=3: self.src
+
+    def tearDown(self):
+        fp_mod.download = self._orig_download
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def record(self, bedrooms=2, toilets=1):
+        rec = copy.deepcopy(RECORD)
+        p = rec["floor_plans"]["plans"][0]
+        p["bedrooms"] = bedrooms
+        p["images_2d"][0]["name"] = f"{bedrooms}BHK+{toilets}T (9), Super Area : 1165 sqft (108.23 sqm), Apartment"
+        return rec
+
+    def run_stage(self, rec=None, **kw):
+        rec = rec or self.record()
+        up = FakeUploader()
+        summary = FloorPlanStage(self.cfg, rec, self.tmp, Manifest(self.tmp / "enrich_manifest.json"),
+                                 vertex=None, uploader=up, **kw).run()
+        return rec, summary, up
+
+    def test_published_with_svg_and_cached_without_any_model(self):
+        rec, s, up = self.run_stage()
+        h = rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]
+        self.assertEqual(s["published"], 1, h["reasons"])
+        self.assertEqual(h["model"], "cv-1")
+        self.assertTrue(h["url"].endswith(".png"))
+        self.assertTrue(h["svg_url"].endswith(".svg"))
+        self.assertEqual(sorted(n.rsplit(".", 1)[1] for n in up.objects), ["png", "svg"])
+        svg = up.objects[next(n for n in up.objects if n.endswith(".svg"))]
+        self.assertIn(b"<svg", svg)
+        self.assertIn(b'id="watermark"', svg)                               # same strip + mark as the PNG
+        self.assertIn("Prestige Shantiniketan".encode(), svg)
+        self.assertEqual((h["qa"]["bedrooms"], h["qa"]["toilets"]), (2, 1))
+        self.assertTrue(list((self.tmp / "floorplans_homish" / "svg").glob("*.svg")))
+        # rerun: cached, nothing redrawn or uploaded
+        _, s2, up2 = self.run_stage()
+        self.assertEqual((s2["cached"], up2.objects), (1, {}))
+
+    def test_listing_mismatch_goes_to_review_with_editable_scene(self):
+        rec, s, up = self.run_stage(self.record(bedrooms=3))
+        h = rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]
+        self.assertEqual(h["status"], "needs_review")
+        self.assertEqual(h["reasons"][0], "source_details_mismatch")
+        self.assertEqual(up.objects, {})
+        review = next((self.tmp / "review").iterdir())
+        for name in ("scene.json", "render.png", "render.svg", "plan.png", "plan.svg", "qa.json",
+                     "debug/05_rooms.png", "original.jpg"):
+            self.assertTrue((review / name).exists(), name)
+        # render.* = what would be published (plan + info strip + watermark); plan.* = the bare redraw
+        self.assertGreater(Image.open(review / "render.png").height, Image.open(review / "plan.png").height)
+        self.assertIn('id="watermark"', (review / "render.svg").read_text(encoding="utf-8"))
+
+    def test_unreadable_plan_goes_to_review_never_published(self):
+        self.src = blank_plan()
+        rec, s, up = self.run_stage()
+        self.assertEqual(rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]["status"], "needs_review")
+        self.assertEqual(up.objects, {})
+
+    def test_rerender_publishes_a_scene_a_person_fixed(self):
+        rec, s, _ = self.run_stage(self.record(bedrooms=3))           # listing says 3: review
+        self.assertEqual(s["needs_review"], 1)
+        review = next((self.tmp / "review").iterdir())
+        scene = json.loads((review / "scene.json").read_text(encoding="utf-8"))
+        # the reviewer decides the drawing is right and the listing wrong is NOT for the engine to fix;
+        # here they correct the listing instead and sign the scene off
+        scene["reviewed"] = True
+        (review / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
+        rec2 = self.record(bedrooms=2)
+        up = FakeUploader()
+        out = FloorPlanStage(self.cfg, rec2, self.tmp, Manifest(self.tmp / "enrich_manifest.json"),
+                             uploader=up).rerender()
+        h = rec2["floor_plans"]["plans"][0]["images_2d"][0]["homish"]
+        self.assertEqual((out["published"], h["status"]), (1, "published"))
+        self.assertEqual(len(up.objects), 2)                            # png + svg
+
+    def test_dry_run_reports_zero_model_calls(self):
+        plan = FloorPlanStage(self.cfg, self.record(), self.tmp, Manifest(self.tmp / "m.json")).plan_dry_run()
+        self.assertEqual((plan["engine"], plan["to_generate"]), ("cv", 1))
+        self.assertEqual(set(plan["estimated_calls"].values()), {0})
+
+    def test_cli_runs_cv_floorplans_without_vertex(self):
+        import enrich
+        proj = self.tmp / "proj"
+        proj.mkdir()
+        (proj / "project.json").write_text(json.dumps(self.record()), encoding="utf-8")
+        made = []
+        import homish_enrich.gcp as gcp
+        orig = gcp.VertexClient
+        gcp.VertexClient = lambda *a, **k: made.append(1)               # must never be created
+        try:
+            rc = enrich.main([str(proj / "project.json"), "--only", "floorplans", "--local", "--engine", "cv"])
+        finally:
+            gcp.VertexClient = orig
+        self.assertEqual((rc, made), (0, []))
+        out = json.loads((proj / "project.homish.json").read_text(encoding="utf-8"))
+        self.assertEqual(out["meta"]["enrichment"]["floorplan_engine"], "cv")
+        self.assertNotIn("vertex_calls", out["meta"]["enrichment"])
+        self.assertTrue(list((proj / "homish_media").rglob("*.svg")))
 
 
 class ModelChainTest(unittest.TestCase):

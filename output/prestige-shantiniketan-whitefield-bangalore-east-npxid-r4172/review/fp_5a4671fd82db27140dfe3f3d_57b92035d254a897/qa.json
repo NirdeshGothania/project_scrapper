@@ -1,0 +1,196 @@
+{
+  "plan_context": {
+    "plan_id": "5a4671fd82db27140dfe3f3d",
+    "project": "Prestige Shantiniketan",
+    "locality": "Whitefield, Bangalore",
+    "config": "4 BHK Apartment",
+    "property_type": "Apartment",
+    "bedrooms": 4,
+    "unit_kind": "BHK",
+    "toilets": null,
+    "extras": [],
+    "variant": "3",
+    "area_sqft": 3122.0,
+    "area_label": "3122 sq.ft.",
+    "area_secondary_label": "290.04 sq.m",
+    "area_type": "Super Built-up Area",
+    "construction_status": null,
+    "label": "4 BHK",
+    "warnings": []
+  },
+  "spec": {
+    "rooms": [
+      {
+        "label": "FOYER",
+        "dimension": ""
+      },
+      {
+        "label": "BALCONY",
+        "dimension": ""
+      },
+      {
+        "label": "BED ROOM 3",
+        "dimension": "12'0\"X14'0\""
+      },
+      {
+        "label": "UTILITY",
+        "dimension": ""
+      },
+      {
+        "label": "DINING",
+        "dimension": ""
+      },
+      {
+        "label": "LIVING",
+        "dimension": ""
+      },
+      {
+        "label": "KITCHEN",
+        "dimension": "11'0\"X14'0\""
+      },
+      {
+        "label": "DRESS",
+        "dimension": "10'0\"X5'0\""
+      },
+      {
+        "label": "BEDROOM 2",
+        "dimension": "18'3\"X12'0\""
+      },
+      {
+        "label": "M BED RM.",
+        "dimension": "14'0\"X18'3\""
+      },
+      {
+        "label": "BEDROOM 4",
+        "dimension": "12'8\"X14'0\""
+      },
+      {
+        "label": "TOILET",
+        "dimension": ""
+      },
+      {
+        "label": "BALCONY",
+        "dimension": ""
+      },
+      {
+        "label": "",
+        "dimension": "7'0\"X7'3\""
+      }
+    ],
+    "bedrooms": 4,
+    "toilets": 1,
+    "extras": [
+      "Dress Room"
+    ],
+    "has_entrance_marker": true,
+    "has_north_arrow": false,
+    "text_to_remove": [
+      "3122SQFT",
+      "BED",
+      "SALEABLEAREA",
+      "TypicalFloorTypeH2"
+    ],
+    "readable": false
+  },
+  "entry": {
+    "plan_id": "5a4671fd82db27140dfe3f3d",
+    "source_url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/w4ckrcrk.jpg",
+    "source_sha256": "57b92035d254a8971d2bf425cc2567b74a8d96dbd9c0cb455df07e73d61e5727",
+    "prompt_version": "fp-cv2",
+    "model": "cv-1",
+    "engine": "cv",
+    "profile": "prestige",
+    "mode": "vector",
+    "attempts": 1,
+    "seconds": 24.25,
+    "created_at": "2026-11-25T11:33:00+00:00",
+    "spec_rooms": 14,
+    "qa": {
+      "ocr_match": 1.0,
+      "dims_reference": "geometry",
+      "text": "fail",
+      "vision": null,
+      "plan_details": "pass",
+      "bedrooms": 4,
+      "toilets": 1,
+      "extras_found": [
+        "Dress Room"
+      ],
+      "metrics": {
+        "stroke_split": 2.25,
+        "auto": true,
+        "open_kernel": 9,
+        "wall_iou": 0.9623,
+        "wall_iou_raw": 0.8083,
+        "wall_rects": 71,
+        "wall_tmax": 6.0,
+        "door_gap_px": [
+          6.5,
+          31.1
+        ],
+        "render_px_per_ft": 8.006,
+        "fixtures": 24,
+        "doors": 30,
+        "doors_detected": 18,
+        "windows": 14,
+        "unknown_share": 0.007,
+        "text_low_conf": 4,
+        "dims_geometry_mismatch": 0,
+        "dims_ambiguous": 0,
+        "round_trip": 1.0,
+        "wall_chamfer_px": 0.519,
+        "unexplained_ink": 0.0033,
+        "rooms": 28,
+        "rooms_unlabelled": 4
+      }
+    },
+    "status": "needs_review",
+    "reasons": [
+      "text read with low confidence: 10'0\"X5'0\", 14'0\"X18'3\", 12'8\"X14'0\", 7'0\"X7'3\"",
+      "4 room(s) without a readable label",
+      "7 text item(s) could not be read"
+    ]
+  },
+  "qa": {
+    "pass": false,
+    "reasons": [
+      "text read with low confidence: 10'0\"X5'0\", 14'0\"X18'3\", 12'8\"X14'0\", 7'0\"X7'3\"",
+      "4 room(s) without a readable label",
+      "7 text item(s) could not be read"
+    ],
+    "source_mismatch": [],
+    "metrics": {
+      "stroke_split": 2.25,
+      "auto": true,
+      "open_kernel": 9,
+      "wall_iou": 0.9623,
+      "wall_iou_raw": 0.8083,
+      "wall_rects": 71,
+      "wall_tmax": 6.0,
+      "door_gap_px": [
+        6.5,
+        31.1
+      ],
+      "render_px_per_ft": 8.006,
+      "fixtures": 24,
+      "doors": 30,
+      "doors_detected": 18,
+      "windows": 14,
+      "unknown_share": 0.007,
+      "text_low_conf": 4,
+      "dims_geometry_mismatch": 0,
+      "dims_ambiguous": 0,
+      "round_trip": 1.0,
+      "wall_chamfer_px": 0.519,
+      "unexplained_ink": 0.0033,
+      "rooms": 28,
+      "rooms_unlabelled": 4
+    },
+    "bedrooms": 4,
+    "toilets": 1,
+    "extras_found": [
+      "Dress Room"
+    ]
+  },
+  "how_to_fix": "Correct labels/dimensions in scene.json (or set \"verified\": true on a text item), set \"reviewed\": true at the top, then run: python enrich.py <project.json> --rerender"
+}

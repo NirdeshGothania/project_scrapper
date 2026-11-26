@@ -1,6 +1,14 @@
 """
 Floor-plan stage (plan §4): for every floor_plans.plans[*].images_2d[*]
 
+[floorplans] engine = "cv" (PLAN_cv_floorplan_redraw.md, no generative AI, no API calls):
+  download (cached) -> homish_enrich.cv.redraw: colour layers -> walls / windows / doors / rooms
+  -> OCR text (voting + lexicon + feet/inch grammar + scale check) -> vector scene -> PNG + SVG
+  -> deterministic QA -> info strip + watermark (Pillow) -> upload -> manifest + project.homish.json
+  Plans that fail QA go to review/<key>/ with debug overlays and an editable scene.json;
+  after a person corrects it ("reviewed": true), `enrich.py --rerender` publishes it.
+
+[floorplans] engine = "vertex" (PLAN_vertex_enrichment.md):
   download (cached) -> plan spec (text model reads every room + dimension, cached)
   -> pre-check (drawing vs listing) -> redraw (image model chain, style reference + checklist)
   -> QA (OCR vs spec, vision review, plan details) -> info strip + watermark (Pillow)
@@ -29,7 +37,7 @@ from .plan_context import alt_text, build_plan_context, caption, file_slug, stri
 from .qa import brand_words, ocr_tokens, plan_details_check, text_check, vision_check
 from .spec import SPEC_VERSION, checklist, extract_spec, precheck
 from .storage import object_name
-from .watermark import compose
+from .watermark import compose, compose_svg
 
 log = logging.getLogger("homish_enrich.floorplans")
 
@@ -171,7 +179,14 @@ class FloorPlanStage:
         self.force, self.retry_review = force, retry_review
         self.fp = cfg.floorplans
         self.pv = self.fp["prompt_version"]
-        self.models: list[str] = list(cfg.models["image_models"])
+        self.engine = self.fp.get("engine", "vertex")
+        if self.engine == "cv":
+            from .cv import ENGINE_VERSION
+            self.models: list[str] = [ENGINE_VERSION]
+        elif self.engine == "vertex":
+            self.models = list(cfg.models["image_models"])
+        else:
+            raise ValueError(f'[floorplans] engine must be "cv" or "vertex", not {self.engine!r}')
         self.text_model = cfg.models["text_model"]
         self.project_id = str(record.get("meta", {}).get("project_id") or "unknown")
         self.brands = brand_words(record.get("hero", {}).get("builder"))
@@ -207,13 +222,18 @@ class FloorPlanStage:
                 status = "retry"
             if self.force:
                 status = "forced"
-            if status in ("new", "retry", "forced") and self.fp.get("extract_spec") and (
+            if self.engine == "vertex" and status in ("new", "retry", "forced") and self.fp.get("extract_spec") and (
                     self.force or not self.manifest.by_source_url(img["url"], prefix="spec:")):
                 spec_calls += 1
             jobs.append({"plan_id": plan.get("id"), "label": ctx["label"], "area": ctx.get("area_label"),
                          "status": status, "model": (e or {}).get("model"), "warnings": ctx["warnings"]})
         todo = [j for j in jobs if j["status"] in ("new", "retry", "forced")]
-        n = self.fp["max_attempts"]
+        n = self.fp["max_attempts"] if self.engine == "vertex" else 0
+        if self.engine == "cv":                      # deterministic, local: no model calls at all
+            return {"images": len(jobs), "to_generate": len(todo), "cached": len(jobs) - len(todo),
+                    "image_models": self.models, "engine": "cv",
+                    "estimated_calls": {"image_min": 0, "image_max": 0, "text_min": 0, "text_max": 0},
+                    "jobs": jobs}
         return {"images": len(jobs), "to_generate": len(todo), "cached": len(jobs) - len(todo),
                 "image_models": self.models,
                 "estimated_calls": {"image_min": len(todo), "image_max": len(todo) * n,
@@ -299,6 +319,10 @@ class FloorPlanStage:
             log.info("cached  %-45s %s (%s)", ctx["label"][:45], cached["status"], cached.get("model"))
             return {"entry": cached, "ctx": ctx, "cached": True}
 
+        if self.engine == "cv":
+            if self.uploader is None:
+                raise RuntimeError("uploader not configured")
+            return self._process_cv(plan, img, ctx, src, sha, key)
         if self.vertex is None or self.uploader is None:
             raise RuntimeError("Vertex / uploader not configured")
         mime = image_mime(src)
@@ -372,7 +396,112 @@ class FloorPlanStage:
         self.manifest.put(key, entry)
         return {"entry": entry, "ctx": ctx, "cached": False}
 
-    def _publish(self, entry: dict, ctx: dict, image: bytes, sha: str):
+    # ------------------------------------------------------------------ cv engine
+    def _process_cv(self, plan: dict, img: dict, ctx: dict, src: bytes, sha: str, key: str) -> dict:
+        from .cv import redraw
+
+        res = redraw(src, ctx, self.cfg, builder=self.record.get("hero", {}).get("builder"),
+                     brands=self.brands, debug=True)
+        q = res.qa
+        entry: dict[str, Any] = {
+            "plan_id": plan.get("id"), "source_url": img["url"], "source_sha256": sha,
+            "prompt_version": self.pv, "model": res.model, "engine": "cv", "profile": res.profile,
+            "mode": res.scene.mode, "attempts": 1, "seconds": res.seconds, "created_at": now_iso(),
+            "spec_rooms": len(res.spec.get("rooms") or []) or None, "qa": self._cv_qa(q),
+        }
+        if q["source_mismatch"]:
+            entry.update(status="needs_review", reasons=["source_details_mismatch", *q["source_mismatch"]])
+        elif q["pass"]:
+            entry.update(status="published", reasons=[])
+        else:
+            entry.update(status="needs_review", reasons=list(q["reasons"]))
+        log.info("cv      %-45s %s %s %.1fs", ctx["label"][:45], entry["status"], res.scene.mode, res.seconds)
+        if entry["status"] == "published":
+            self._publish(entry, ctx, res.png, sha, svg=res.svg)
+            if self.cfg.cv.get("debug"):
+                self._write_cv_review(key, src, res, ctx, entry, folder_name="debug")
+        else:
+            self._write_cv_review(key, src, res, ctx, entry)
+        self.manifest.put(key, entry)
+        return {"entry": entry, "ctx": ctx, "cached": False}
+
+    @staticmethod
+    def _cv_qa(q: dict) -> dict:
+        m = q["metrics"]
+        return {"ocr_match": m.get("round_trip"), "dims_reference": "geometry",
+                "text": "pass" if not m.get("text_low_conf") and not m.get("dims_geometry_mismatch") else "fail",
+                "vision": None, "plan_details": "fail" if q["source_mismatch"] else "pass",
+                "bedrooms": q["bedrooms"], "toilets": q["toilets"], "extras_found": q["extras_found"],
+                "metrics": m}
+
+    def _write_cv_review(self, key: str, src: bytes, res, ctx: dict, entry: dict, folder_name: str = "review"):
+        from .cv import debug as dbg
+
+        folder = self.out_dir / folder_name / key.replace(":", "_")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / f"original.{EXT.get(image_mime(src), 'img')}").write_bytes(src)
+        self._write_renders(folder, res, ctx)
+        (folder / "scene.json").write_text(res.scene.to_json(), encoding="utf-8")
+        if res.debug:
+            dbg.write(folder / "debug", res.debug)
+        (folder / "qa.json").write_text(json.dumps(
+            {"plan_context": ctx, "spec": res.spec, "entry": entry, "qa": {k: v for k, v in res.qa.items() if k != "spec"},
+             "how_to_fix": "Correct labels/dimensions in scene.json (or set \"verified\": true on a text item), set "
+                           "\"reviewed\": true at the top, then run: python enrich.py <project.json> --rerender"},
+            indent=2, ensure_ascii=False, default=list), encoding="utf-8")
+        if folder_name == "review":
+            entry["review_dir"] = str(folder)
+            log.warning("needs_review %s -> %s (%s)", ctx["label"], folder, "; ".join(entry["reasons"][:3]))
+
+    def rerender(self) -> dict[str, Any]:
+        """Publish reviewed scenes: review/<key>/scene.json with "reviewed": true (or verified text) is
+        rendered again - no detection - and published when the QA passes."""
+        from .cv import Scene, rerender
+
+        jobs = list(iter_images(self.record))
+        results: dict[tuple[int, int], dict] = {}
+        for pi, ii, plan, img in jobs:
+            ctx = self.context(plan, img)
+            entries = [e for e in self.manifest.by_source_url(img["url"]) if e.get("status")]
+            e = entries[0] if entries else None
+            if not e:
+                continue
+            key = floorplan_key(plan.get("id") or "plan", e["source_sha256"])
+            scene_path = Path(e.get("review_dir") or self.out_dir / "review" / key.replace(":", "_")) / "scene.json"
+            if e.get("status") != "needs_review" or not scene_path.exists():
+                results[(pi, ii)] = {"entry": e, "ctx": ctx, "cached": True}
+                continue
+            scene = Scene.from_json(scene_path.read_text(encoding="utf-8"))
+            if not (scene.reviewed or any(t.verified for t in scene.texts)):
+                results[(pi, ii)] = {"entry": e, "ctx": ctx, "cached": True}
+                continue
+            src = self._source(img["url"])
+            res = rerender(scene, ctx, self.cfg, src=src, brands=self.brands)
+            entry = dict(e, qa=self._cv_qa(res.qa), reviewed=True, updated_from="scene.json")
+            self._write_renders(scene_path.parent, res, ctx)
+            if res.qa["pass"] or (scene.reviewed and not res.qa["source_mismatch"]):
+                # a person signed the scene off: the scene-only checks that remain are advisory
+                entry.update(status="published", reasons=[], advisory=res.qa["reasons"])
+                self._publish(entry, ctx, res.png, e["source_sha256"], svg=res.svg)
+            else:
+                entry.update(status="needs_review",
+                             reasons=(["source_details_mismatch", *res.qa["source_mismatch"]]
+                                      if res.qa["source_mismatch"] else res.qa["reasons"]))
+            log.info("rerender %-45s %s", ctx["label"][:45], entry["status"])
+            self.manifest.put(key, entry)
+            results[(pi, ii)] = {"entry": entry, "ctx": ctx, "cached": False}
+        return self._apply(jobs, results)
+
+    def _write_renders(self, folder: Path, res, ctx: dict):
+        """render.png / render.svg = exactly what would be published (info strip + watermark);
+        plan.png / plan.svg = the bare redraw."""
+        lines = strip_lines(ctx, self.fp["show_variant_in_strip"])
+        (folder / "plan.png").write_bytes(res.png)
+        (folder / "plan.svg").write_text(res.svg, encoding="utf-8")
+        (folder / "render.png").write_bytes(compose(res.png, lines, self.cfg)[0])
+        (folder / "render.svg").write_text(compose_svg(res.svg, lines, self.cfg), encoding="utf-8")
+
+    def _publish(self, entry: dict, ctx: dict, image: bytes, sha: str, svg: str | None = None):
         slug = file_slug(ctx)
         final, fw, fh = compose(image, strip_lines(ctx, self.fp["show_variant_in_strip"]), self.cfg)
         sha8 = hashlib.sha256(f"{sha}|{self.pv}|{entry['model']}".encode()).hexdigest()[:8]
@@ -386,6 +515,15 @@ class FloorPlanStage:
         url = self.uploader.upload(final, name)
         entry.update({"gcs_uri": f"gs://{self.cfg.gcp['bucket']}/{name}", "homish_url": url,
                       "width": fw, "height": fh, "local_path": str(local)})
+        if svg is not None:
+            # the SVG carries the same info strip + watermark as the PNG
+            svg = compose_svg(svg, strip_lines(ctx, self.fp["show_variant_in_strip"]), self.cfg)
+            # vector version of the plan (no strip / watermark: the website shows the details as HTML)
+            (folder / "svg").mkdir(parents=True, exist_ok=True)
+            (folder / "svg" / f"{slug}_{sha8}.svg").write_text(svg, encoding="utf-8")
+            if self.cfg.cv.get("publish_svg", True):
+                svg_name = name[:-4] + ".svg"
+                entry["svg_url"] = self.uploader.upload(svg.encode("utf-8"), svg_name, content_type="image/svg+xml")
         log.info("published %s", url)
 
     def _write_review(self, key: str, src: bytes, mime: str, attempts: list[dict], ctx: dict, entry: dict,
@@ -426,6 +564,8 @@ class FloorPlanStage:
                 "model": e.get("model"), "prompt_version": e.get("prompt_version"),
                 "qa": e.get("qa"), "reasons": e.get("reasons", []),
             }
+            if e.get("engine") == "cv":
+                img["homish"]["svg_url"] = e.get("svg_url") if e.get("status") == "published" else None
             counts[e.get("status", "error") if e.get("status") in counts else "error"] += 1
             counts["cached"] += 1 if res.get("cached") else 0
         return {"images": len(jobs), **counts}
