@@ -30,7 +30,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     # deterministic OpenCV engine (PLAN_cv_floorplan_redraw.md), used when [floorplans] engine = "cv"
     "cv": {"work_scale": 4, "render_supersample": 3, "fixtures": "icons", "decor": True, "floor_texture": True, "door_swings": "detected",
            "fallback_mode_b": True, "profiles_dir": "assets/cv_profiles", "profile": "", "debug": False,
-           "publish_svg": True},
+           "publish_svg": True, "publish_dxf": False, "templates": True},
     "qa_cv": {"min_text_conf": 0.55, "dim_scale_tolerance": 0.12, "min_wall_iou": 0.90, "max_chamfer_px": 1.0,
               "max_unexplained_ink": 0.03, "max_unknown_share": 0.25, "round_trip_min": 0.9},
     "qa": {"min_dim_recall": 0.8, "min_label_recall": 0.8, "max_new_dims": 1,

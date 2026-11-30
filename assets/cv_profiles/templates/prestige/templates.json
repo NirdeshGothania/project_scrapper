@@ -1,0 +1,425 @@
+[
+  {
+    "file": "wc.png",
+    "icon": "wc",
+    "back": "bottom",
+    "ppf": 11.709,
+    "rooms": [
+      "toilet"
+    ],
+    "threshold": 0.62,
+    "mirror": false,
+    "source": {
+      "plan": "original.jpg",
+      "box": [
+        378,
+        333,
+        396,
+        361
+      ]
+    },
+    "max": 1
+  },
+  {
+    "file": "basin_oval.png",
+    "icon": "basin",
+    "back": "right",
+    "ppf": 11.709,
+    "rooms": [
+      "toilet"
+    ],
+    "threshold": 0.62,
+    "mirror": false,
+    "source": {
+      "plan": "original.jpg",
+      "box": [
+        389,
+        100,
+        409,
+        122
+      ]
+    },
+    "max": 2
+  },
+  {
+    "file": "basin_round.png",
+    "icon": "basin",
+    "back": "bottom",
+    "ppf": 11.709,
+    "rooms": [
+      "toilet"
+    ],
+    "threshold": 0.62,
+    "mirror": false,
+    "source": {
+      "plan": "original.jpg",
+      "box": [
+        344,
+        343,
+        368,
+        363
+      ]
+    },
+    "max": 2
+  },
+  {
+    "file": "hob.png",
+    "icon": "hob",
+    "back": "bottom",
+    "ppf": 11.709,
+    "rooms": [
+      "kitchen"
+    ],
+    "threshold": 0.74,
+    "mirror": false,
+    "source": {
+      "plan": "original.jpg",
+      "box": [
+        179,
+        479,
+        202,
+        501
+      ]
+    },
+    "max": 1
+  },
+  {
+    "file": "sink.png",
+    "icon": "sink",
+    "back": "right",
+    "ppf": 11.709,
+    "rooms": [
+      "kitchen"
+    ],
+    "threshold": 0.6,
+    "mirror": false,
+    "source": {
+      "plan": "original.jpg",
+      "box": [
+        218,
+        418,
+        239,
+        465
+      ]
+    },
+    "max": 1
+  },
+  {
+    "file": "chair.png",
+    "icon": "chair",
+    "back": "top",
+    "ppf": 11.709,
+    "rooms": [
+      "dining"
+    ],
+    "threshold": 0.72,
+    "mirror": false,
+    "source": {
+      "plan": "original.jpg",
+      "box": [
+        231,
+        267,
+        252,
+        287
+      ]
+    },
+    "max": 10
+  },
+  {
+    "file": "dining_set.png",
+    "icon": "dining_set",
+    "back": "top",
+    "ppf": 11.709,
+    "rooms": [
+      "dining",
+      "living"
+    ],
+    "threshold": 0.55,
+    "mirror": false,
+    "source": {
+      "plan": "original.jpg",
+      "box": [
+        204,
+        267,
+        304,
+        344
+      ]
+    },
+    "max": 1
+  },
+  {
+    "file": "wc_g2.png",
+    "icon": "wc",
+    "back": "left",
+    "ppf": 8.7,
+    "rooms": [
+      "toilet"
+    ],
+    "threshold": 0.62,
+    "mirror": false,
+    "source": {
+      "plan": "ccf97dc80ab6308d.jpg",
+      "box": [
+        369,
+        222,
+        388,
+        235
+      ]
+    },
+    "max": 1
+  },
+  {
+    "file": "basin_g2.png",
+    "icon": "basin",
+    "back": "left",
+    "ppf": 8.7,
+    "rooms": [
+      "toilet"
+    ],
+    "threshold": 0.62,
+    "mirror": false,
+    "source": {
+      "plan": "ccf97dc80ab6308d.jpg",
+      "box": [
+        369,
+        244,
+        384,
+        261
+      ]
+    },
+    "max": 2
+  },
+  {
+    "file": "hob_fc.png",
+    "icon": "hob",
+    "back": "bottom",
+    "ppf": 19.57,
+    "rooms": [
+      "kitchen"
+    ],
+    "threshold": 0.6,
+    "mirror": false,
+    "source": {
+      "plan": "14c82a7d246b12fc.jpg (canonical 900 px)",
+      "box": [
+        564,
+        308,
+        613,
+        345
+      ]
+    },
+    "max": 1
+  },
+  {
+    "file": "sink_fc.png",
+    "icon": "sink",
+    "back": "bottom",
+    "ppf": 19.57,
+    "rooms": [
+      "kitchen"
+    ],
+    "threshold": 0.6,
+    "mirror": false,
+    "source": {
+      "plan": "14c82a7d246b12fc.jpg (canonical 900 px)",
+      "box": [
+        664,
+        310,
+        726,
+        343
+      ]
+    },
+    "max": 1
+  },
+  {
+    "file": "wc_fc.png",
+    "icon": "wc",
+    "back": "top",
+    "ppf": 19.57,
+    "rooms": [
+      "toilet"
+    ],
+    "threshold": 0.6,
+    "mirror": false,
+    "source": {
+      "plan": "14c82a7d246b12fc.jpg (canonical 900 px)",
+      "box": [
+        580,
+        357,
+        609,
+        401
+      ]
+    },
+    "max": 1
+  },
+  {
+    "file": "basin_sq_fc.png",
+    "icon": "basin",
+    "back": "top",
+    "ppf": 19.57,
+    "rooms": [
+      "toilet"
+    ],
+    "threshold": 0.6,
+    "mirror": false,
+    "source": {
+      "plan": "14c82a7d246b12fc.jpg (canonical 900 px)",
+      "box": [
+        618,
+        357,
+        681,
+        400
+      ]
+    },
+    "max": 2
+  },
+  {
+    "file": "basin_l_fc.png",
+    "icon": "basin",
+    "back": "left",
+    "ppf": 19.57,
+    "rooms": [
+      "toilet"
+    ],
+    "threshold": 0.6,
+    "mirror": false,
+    "source": {
+      "plan": "14c82a7d246b12fc.jpg (canonical 900 px)",
+      "box": [
+        164,
+        459,
+        196,
+        498
+      ]
+    },
+    "max": 2
+  },
+  {
+    "file": "wc_l_fc.png",
+    "icon": "wc",
+    "back": "left",
+    "ppf": 19.57,
+    "rooms": [
+      "toilet"
+    ],
+    "threshold": 0.6,
+    "mirror": false,
+    "source": {
+      "plan": "14c82a7d246b12fc.jpg (canonical 900 px)",
+      "box": [
+        164,
+        511,
+        205,
+        541
+      ]
+    },
+    "max": 1
+  },
+  {
+    "file": "bed_fc.png",
+    "icon": "bed",
+    "back": "bottom",
+    "ppf": 19.57,
+    "rooms": [
+      "bedroom"
+    ],
+    "threshold": 0.55,
+    "mirror": true,
+    "source": {
+      "plan": "14c82a7d246b12fc.jpg (canonical 900 px)",
+      "box": [
+        664,
+        594,
+        783,
+        723
+      ]
+    },
+    "max": 1,
+    "min_cover": 0.7
+  },
+  {
+    "file": "side_table_fc.png",
+    "icon": "side_table",
+    "back": "bottom",
+    "ppf": 19.57,
+    "rooms": [
+      "bedroom"
+    ],
+    "threshold": 0.65,
+    "mirror": false,
+    "source": {
+      "plan": "14c82a7d246b12fc.jpg (canonical 900 px)",
+      "box": [
+        641,
+        699,
+        666,
+        724
+      ]
+    },
+    "max": 2
+  },
+  {
+    "file": "bed_fc2.png",
+    "icon": "bed",
+    "back": "left",
+    "ppf": 19.57,
+    "rooms": [
+      "bedroom"
+    ],
+    "threshold": 0.55,
+    "mirror": true,
+    "source": {
+      "plan": "falcon_canon.png",
+      "box": [
+        63,
+        252,
+        193,
+        357
+      ]
+    },
+    "max": 1,
+    "min_cover": 0.7
+  },
+  {
+    "file": "basin_dk_fc.png",
+    "icon": "basin",
+    "back": "right",
+    "ppf": 18.142,
+    "rooms": [
+      "toilet"
+    ],
+    "threshold": 0.6,
+    "mirror": false,
+    "source": {
+      "plan": "canon_9ced.png",
+      "box": [
+        819,
+        383,
+        862,
+        441
+      ]
+    },
+    "max": 2
+  },
+  {
+    "file": "hob_gr_fc.png",
+    "icon": "hob",
+    "back": "top",
+    "ppf": 19.4,
+    "rooms": [
+      "kitchen"
+    ],
+    "threshold": 0.6,
+    "mirror": false,
+    "source": {
+      "plan": "canon_b8ee.png",
+      "box": [
+        580,
+        47,
+        633,
+        91
+      ]
+    },
+    "max": 1
+  }
+]

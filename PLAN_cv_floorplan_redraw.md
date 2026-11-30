@@ -502,3 +502,159 @@ canvas, review outputs.
 
 **Still open:** OCR recall on the smallest text (all 16 plans still go to review, now with readable,
 furnished previews), hob / WC recall where outlines are faint, shafts whose X is too faint to detect.
+
+---
+
+## 14. fp-cv3: symbol templates, placement solver, icons v2, CAD output (Nov 2026)
+
+Sources reviewed: the ArtCraft team's open-source repos (github.com/storytold). ArtCraft itself is a
+generative-AI studio and is **not used**. Useful, deterministic material came from:
+
+| Source | Taken | Where |
+|---|---|---|
+| VectorCraft Image Trace (`crates/trace`) | JPEG block-grid detection + ramp deblocking; sub-pixel edges from anti-aliased coverage (ideas, re-implemented) | `normalise.deblock`, `walls.refine_subpixel` |
+| CADCraft (`crates/doc/src/library.rs`, sample apartment) | PAT hatch engine + standard patterns (values, MIT/Apache); AIA layers, 3-line glazing, door leaf + arc, room schedule | `hatch.py`, `dxf.py`, `Scene.room_schedule` |
+| craft-fonts | Inter Regular / SemiBold / Bold (OFL) - the config always named them, the files were missing | `assets/fonts/` |
+See `THIRD_PARTY_NOTICES.md`.
+
+**Icon location and alignment (image processing):**
+- **Builder symbol templates** (`cv/templates.py`, `tools/harvest_templates.py`): the builder's own WC,
+  basin, hob, sink, chair and dining-set symbols, cut once (`assets/cv_profiles/templates/prestige/`), are
+  found on every plan by normalised cross-correlation on a background-flattened ink image (white top-hat),
+  4 rotations x 3 scales around the plan's px/ft, only in rooms of the right type, with NMS and per-room
+  caps (one hob / sink per kitchen, one WC per toilet). The matched rotation gives the wall side. On the
+  16 Prestige plans: hob + sink in every kitchen, WC in most toilets (two template families, 2 BHK and G2),
+  dining sets at their true size (score 0.99 on the source plan).
+- **Template-first furnishing**: symbol hits come first; a guessed item of the same kind in the same room
+  is dropped; kitchen counters are anchored on the walls a found sink / hob backs onto.
+- **Placement solver** (`cv/refine.py`, CAD object-snap idea): back edge snapped flush to the room's
+  facing wall or partition (per-item gap), smallest shift along the wall that keeps the item inside its
+  room (inner niches included), clear of door swings and opening walkways and of placed items; template
+  items placed first, side tables move with their bed, beds / dining / TV units centred on their wall
+  segment, 1-inch grid.
+- **Rendering**: z-order (counters under sinks and hobs), text halo in the floor colour (a CAD
+  background mask), Inter everywhere.
+
+**Icon library v2** (`cv/icons.py`, catalogue `assets/floorplan_icons/`: 27 SVGs, `icons_sheet.png`,
+`library.json`, `homish_icons.dxf` block library): richer bed / sofa / wardrobe / WC / basin / shower / sink /
+hob, new bathtub, fridge, vanity, dressing table, shoe rack, rug, round dining, plant variant; metadata
+(category, AIA layer, default size, rooms).
+
+**Floor finishes** (`cv/hatch.py`): PAT engine; HM-PLANK (staggered joints) in bedrooms along the long
+side, HM-TILE12 in wet areas / kitchen / utility set out from the room corner, HM-DECK on balconies.
+
+**CAD output** (`cv/dxf.py`): R12 DXF per plan (`review/<key>/plan.dxf`, `floorplans_homish/dxf/`,
+upload with `[cv] publish_dxf`): walls as SOLIDs, windows in 3 lines, door LINE + ARC, room boundaries,
+labels as TEXT, floor hatch lines, every furniture icon a BLOCK + INSERT on its AIA layer. Validated with
+an independent R12 reader / renderer.
+
+**Room schedule**: `project.homish.json` -> `images_2d[].homish.rooms`: labels, dimensions, area (from the
+written dimension, else measured at the plan scale) and whether it counts as carpet area.
+
+Tests: 86 offline (`tests/test_cv.py`, `tests/test_cv_craft.py`, `tests/test_enrich.py`).
+
+**Still open:** OCR recall on the smallest text (plans still go to review); one plan's master bedroom
+outline leaks to the outside (no floor fill); a third template family would cover the remaining WCs;
+counter / wardrobe detection where outlines are faint.
+
+---
+
+## 15. fp-cv4: Falcon City round - geometry first, symbols checked by shape (Nov 2026)
+
+Reference: Prestige Falcon City (`review/fp_60adf91a.../render.svg`) - a 1200 px, glossy, tiled drawing
+style next to the 900 px Shantiniketan one. Planning references used for the rules below: NKBA kitchen &
+bath planning guidelines (WC centreline 15 in min / 18 in recommended, 21 in min / 30 in recommended clear
+floor in front of a WC or basin, 36 in kitchen work aisle), Indian mattress sizes (36 / 42 / 54 / 60 / 72 in
+wide, 75 / 78 / 81 in long), Neufert-style circulation (24 in at a bed's foot and in front of wardrobes).
+No openly licensed plan-view furniture library fits (CubiCasa5K and similar are datasets, not symbol
+libraries), so the icon library stays our own.
+
+**Geometry**
+- **Canonical size** (`normalise.canonical_size`): every plan is brought to ~900 px on the long edge
+  (LANCZOS + light sharpen up, AREA down) so all thresholds see the same stroke widths.
+- **OCR first**: text is read before walls; its boxes are masked out of the wall image (Falcon's bold room
+  names were being vectorised as walls).
+- **Stacked strips** (`walls.merge_stacked`): a slanted wall end split the run-length cover into thin
+  strips that the sliver filter dropped; touching strips with matching extents are joined (wall IoU on
+  Falcon 0.75 -> 0.985; Shantiniketan unchanged).
+- **Glazing in gaps** (`openings.split_glazing`): a wall gap crossed by thin parallel lines along >= 70 % of
+  its length is a window; only empty gaps up to door width are doors.
+- **Entrance triangle**: the red marker must fill >= 75 % of its minimum enclosing triangle (terracotta
+  tiles and red furniture no longer qualify).
+
+**Symbols (template matching, `cv/templates.py`)**
+- Templates per drawing style: Falcon WC (2), basin (square, L, dark counter), hob (steel, grey), sink, bed
+  (2 styles), side table - cut from the canonical plans with `tools/harvest_templates.py`.
+- **Shape check after the correlation peak** (`stroke_stats`): the patch's ink contrast must reach 25 % of
+  the template's and >= 50 % of the template's strokes must have image ink within 2 px (beds: 70 %). A door
+  swing arc or a label's letters correlate with half a basin; they don't cover its strokes.
+- **Search boxes padded by half a foot**: symbols stand flush with the wall, the room outline is traced a
+  pixel or two inside them.
+- **Twins**: a second basin in a room must score >= 85 % of the first and stand beside it on the same wall
+  (double vanity); two side tables must be >= 3 ft apart (they flank the bed).
+- **Labels**: a hit covered >= 20 % by a read room label / dimension is rejected (beds excepted).
+- **Split rooms**: an unlabelled half (shower step line) or a counter strip drawn as a closed box takes the
+  type of the toilet / kitchen / utility it shares an edge with; per-room caps hold across the parts.
+
+**Placement and sizes**
+- **Bed head against a wall** (`furnish._head_side`): plausible sides (bed <= 7.5 ft long) -> walled sides
+  (<= 1.2 ft) -> pillows: the band just inside the head edge that differs most from the bed body (outlined
+  pillows on a plain sheet or light pillows on a filled bedspread), wall pixels excluded -> nearest wall.
+- **Standard sizes** (`icons.STANDARD`, `icons.MAX_SIZE`): a detected item snaps to the nearest catalogue
+  size within 30 % (back edge kept), and is cut back to the largest real item of its kind (a dining set
+  that took in the rug, a bed with its bedspread); floating items shrink about their centre.
+- **Clearance zones** (`refine.CLEARANCE`, `front_zone`): clear floor in front of each placed item
+  (WC / basin 21 in, bed foot and wardrobe 2 ft, counter 3 ft); later items stay out of it.
+
+Results (16 Shantiniketan + 9 Falcon plans): Falcon kitchens get exactly one hob and one sink, toilets
+their WC and basin on the right wall, beds head-to-wall with side tables; the false basins on door arcs /
+labels and the extra hobs are gone. Tests: `tests/test_cv_fit.py` (17) + the earlier suites.
+
+**Still open:** on some Falcon plans (e.g. `9cede431`) interior walls with furniture against them are
+missed, and spaced labels ("BED ROOM") or small dimensions are misread - those rooms get no furniture and
+go to review. A third bed / WC template family would lift recall on the remaining plans.
+
+### 15.1 Beds in every bedroom (Falcon City review, Nov 2026)
+
+Problem seen on the regenerated Falcon plans: bedrooms without beds, and beds drawn far too small. Causes:
+1. **Wrong scale.** The 99acres sources are ~330 px thumbnails; OCR misreads ("9'3"X56'3"") agreed with each
+   other as well as the real readings did, and the solver took the wrong pair (5.2 px/ft instead of 19) ->
+   tiny beds. Two plans had no scale at all and fell back to wall thickness.
+2. **Undetected beds.** Bed symbols in these thumbnails match neither the templates nor the blob rule.
+3. **Labels in no room.** A missed window or an open corner made the room leak into the outside, so its label
+   had no room; and some labels were never read ("M.BED ROOM").
+
+Fixes:
+- **Scale** (`scale.plausible_dim`, `plan_bounds`, `from_area`): readings impossible for the room (side > 40 ft,
+  a wet room > 14 ft) are not used to fit the scale and lose the dimension vote; estimates outside the plan's
+  plausible range (long side 18-110 ft) are dropped; ties go to the tighter cluster. With no two rooms in
+  agreement, a single room whose written shape matches its drawn one (ratio error <= 5 %) sets the drawing
+  scale; else the listing's area against the drawn floor (carpet 1.0, built-up 0.85, super built-up 0.70).
+- **Planned bed** (`furnish.plan_bed`) when no bed symbol is found - interior-design rules:
+  head against a solid wall, not the door's wall, preferably not under a window, not straight in line with the
+  door; the largest standard bed (king in a master bedroom, then queen / double / single) leaving a 24 in
+  walkway beside it and 24-36 in at its foot; slid along its wall to keep the bed and its foot walkway out of
+  door swings and clear of the wardrobe; side tables (18 in) at the head when they fit.
+  **Pairing:** two side-table symbols on one wall, a bed's width apart, mark the head wall - the bed goes
+  between them. Side tables not beside a bed head are stray matches and go (`_bedside_only`).
+- **Leaking rooms** (`rooms.segment` 3rd pass, `rooms.recover`): gaps between collinear wall ends are bridged
+  (horizontal walls along x, vertical along y); a region enclosed that way becomes a room only if it carries a
+  label. For a label still in no room, the bridging grows (10-25 % of the plan) until the label is enclosed in
+  a region of room size.
+- **Unread bedrooms** (`furnish._unread_bedrooms`): when the listing has more bedrooms than labels were read,
+  the largest unlabelled rooms of bedroom size (90-260 sq ft, >= 8.5 ft across, nearly rectangular, not the
+  living) are searched and furnished as bedrooms.
+- **Dining:** 8 x 6.5 ft at most; the set keeps ~1.5 ft beyond its drawn chairs inside the room for pulling
+  chairs out (36 in from the table edge).
+
+Result: all 9 Falcon plans - every bedroom with a readable label or a matching count has a bed of standard
+size (scales 16.8-20.5 px/ft, was 5.2 / none); Shantiniketan: every plan now has as many beds as bedrooms.
+
+References: Merrell et al., "Interactive Furniture Layout Using Interior Design Guidelines" (SIGGRAPH 2011 -
+clearance, circulation, pairwise relationships, alignment, focal point); Yu et al., "Make it Home" (SIGGRAPH
+2011); bedroom clearance guides (24 in beside, 36 in at the foot; bed on the longest unbroken wall, not in the
+door line); dining clearance (36 in around the table, 24 in minimum to pull a chair out). Vastu (head to south
+or east) needs a north arrow and is not applied.
+
+**Still open:** dimension misreads with no correct OCR alternative ("8'3"X56'9""); a bedroom whose label is
+unread *and* whose walls are broken (Falcon `15909…` M.BEDROOM).

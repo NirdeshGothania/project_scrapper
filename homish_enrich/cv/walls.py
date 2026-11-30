@@ -45,10 +45,13 @@ def stroke_threshold(dark: np.ndarray, k: float, prof: dict) -> tuple[float, dic
         v = w0 * w1 * (m0 - m1) ** 2
         if v > best_v:
             best_v, best_t = v, edges[i]
-    # Otsu tends to split OUTER from INNER walls (the two heaviest peaks) when text is sparse; the
-    # profile's minimum wall stroke is the upper bound - auto may only make the split finer
-    t = float(np.clip(min(best_t, default), 1.5 * k, 4.0 * k))
-    return t, {"stroke_split": round(t / k, 2), "auto": True}
+    # Otsu tends to split OUTER from INNER walls (the two heaviest peaks) when text is sparse, so the
+    # split is capped - at the profile's minimum wall stroke, or at a third of the plan's typical thick wall
+    # when that is larger (a plan drawn with heavy walls also draws heavier lines and furniture)
+    t90 = float(np.percentile(thick, 90))
+    cap = max(default, 0.33 * t90)
+    t = float(np.clip(min(best_t, cap), 1.5 * k, 4.5 * k))
+    return t, {"stroke_split": round(t / k, 2), "auto": True, "wall_t90": round(t90 / k, 2)}
 
 
 def wall_mask(dark: np.ndarray, k: float, prof: dict) -> tuple[np.ndarray, dict]:
@@ -108,6 +111,41 @@ def rect_cover(mask: np.ndarray, tol: int = 3) -> list[tuple[int, int, int, int]
     for a in active:
         rects.append(_close(a, prev_y + 1))
     return rects
+
+
+def merge_stacked(rects: list[tuple[int, int, int, int]], tol: int) -> list[tuple[int, int, int, int]]:
+    """Join rectangles stacked directly on top of each other with (nearly) the same x extent.
+
+    A long wall whose end is slanted by a pixel or two (JPEG, a slightly rotated scan) changes its run
+    start every few rows, and the row cover splits it into thin stacked strips - each thinner than a
+    wall, so the sliver filter would throw them all away. The allowed jitter grows with the length
+    (2 %): the longer the wall, the more its ends may wander."""
+    rs = sorted(rects, key=lambda r: (r[1], r[0]))
+    changed = True
+    while changed:
+        changed = False
+        out: list[tuple[int, int, int, int]] = []
+        used = [False] * len(rs)
+        for i, a in enumerate(rs):
+            if used[i]:
+                continue
+            cur = a
+            for j in range(i + 1, len(rs)):
+                if used[j]:
+                    continue
+                b = rs[j]
+                if abs(b[1] - cur[3]) > 1:                      # must touch: b starts where cur ends
+                    continue
+                L = max(cur[2] - cur[0], b[2] - b[0])
+                jit = max(tol, int(0.02 * L))
+                if abs(b[0] - cur[0]) <= jit and abs(b[2] - cur[2]) <= jit:
+                    cur = (min(cur[0], b[0]), cur[1], max(cur[2], b[2]), b[3])
+                    used[j] = True
+                    changed = True
+            used[i] = True
+            out.append(cur)
+        rs = sorted(out, key=lambda r: (r[1], r[0]))
+    return rs
 
 
 def _close(a: dict, y_end: int) -> tuple[int, int, int, int]:
@@ -220,8 +258,9 @@ def vectorise(walls: np.ndarray, k: float, prof: dict) -> tuple[list[Wall], dict
     rest = walls & (1 - (hpart | vpart))
     tol = max(2, int(round(0.75 * k)))
     rects: list[tuple[float, float, float, float]] = []
-    rects += [tuple(map(float, r)) for r in rect_cover(hpart, tol)]
-    rects += [(float(y0), float(x0), float(y1), float(x1)) for (x0, y0, x1, y1) in rect_cover(vpart.T.copy(), tol)]
+    rects += [tuple(map(float, r)) for r in merge_stacked(rect_cover(hpart, tol), tol)]
+    rects += [(float(y0), float(x0), float(y1), float(x1))
+              for (x0, y0, x1, y1) in merge_stacked(rect_cover(vpart.T.copy(), tol), tol)]
     rects += [tuple(map(float, r)) for r in rect_cover(rest, tol)]
     rects = [r for r in rects if (r[2] - r[0]) * (r[3] - r[1]) >= 0.5 * k * k]
     # thinnest typical wall from the distance-transform ridge (centre line) - not from all pixels,
@@ -258,6 +297,57 @@ def wall_iou(vec: np.ndarray, mask: np.ndarray, k: float, tol_px: float = 1.0) -
     fp, fn = vec.sum() - vec_ok, mask.sum() - mask_ok
     tol = tp / (tp + fp + fn) if (tp + fp + fn) else 0.0
     return raw, float(tol)
+
+
+def refine_subpixel(walls: list[Wall], gray1x: np.ndarray, max_move: float = 1.0) -> dict:
+    """Place wall edges to a fraction of a pixel (idea: VectorCraft's trace/subpixel.rs).
+
+    An anti-aliased edge pixel is part wall ink, part floor: across an edge, the sum of the pixels'
+    coverage says exactly where the edge lies. For every long edge, the grey profile across it is averaged
+    along the middle of the edge, turned into coverage between the wall's ink level and the floor's paper
+    level, and the edge is moved to where the coverage puts it. Edges that share one coordinate (snapped
+    walls meeting in a line) move together, by their mean correction, so junctions stay aligned."""
+    H, W = gray1x.shape
+    g = gray1x.astype(np.float32)
+    corrections: dict[tuple[str, float], list[float]] = {}
+    for w in walls:
+        if max(w.x1 - w.x0, w.y1 - w.y0) < 3 * w.thickness or w.thickness < 2.0:
+            continue
+        horiz = w.orient == "h"
+        a0, a1 = (w.x0, w.x1) if horiz else (w.y0, w.y1)
+        m0, m1 = int(a0 + 0.2 * (a1 - a0)), int(a1 - 0.2 * (a1 - a0))
+        if m1 - m0 < 3:
+            continue
+        for coord, outward in (((w.y0 if horiz else w.x0), -1), ((w.y1 if horiz else w.x1), +1)):
+            b = int(round(coord))                       # integer pixel boundary nearest the edge
+            lo, hi = (b - 3, b + 3)
+            if lo < 0 or hi > (H if horiz else W):
+                continue
+            band = g[lo:hi, m0:m1] if horiz else g[m0:m1, lo:hi].T          # 6 pixels across x along
+            prof = band.mean(axis=1)
+            ink_side = prof[3:] if outward < 0 else prof[:3]                 # wall is inside the edge
+            paper_side = prof[:3] if outward < 0 else prof[3:]
+            ink, paper = float(ink_side.min()), float(paper_side.max())
+            if paper - ink < 60:
+                continue
+            cov = np.clip((paper - prof) / (paper - ink), 0, 1)
+            # covered length inside the 6-pixel window, measured from the paper side
+            if outward < 0:                     # paper above/left, wall below/right: edge = hi - covered
+                pos = hi - float(cov.sum())
+            else:                               # wall above/left, paper below/right: edge = lo + covered
+                pos = lo + float(cov.sum())
+            if abs(pos - coord) <= max_move:
+                corrections.setdefault(("y" if horiz else "x", round(coord, 2)), []).append(pos - coord)
+    moved = 0
+    for w in walls:
+        for attr, axis in (("y0", "y"), ("y1", "y"), ("x0", "x"), ("x1", "x")):
+            key = (axis, round(getattr(w, attr), 2))
+            if key in corrections:
+                setattr(w, attr, getattr(w, attr) + float(np.mean(corrections[key])))
+                moved += 1
+    return {"subpixel_edges": len(corrections), "subpixel_moved": moved,
+            "subpixel_mean_shift": round(float(np.mean([abs(np.mean(v)) for v in corrections.values()])), 3)
+            if corrections else 0.0}
 
 
 def _classify_thickness(walls: list[Wall]):

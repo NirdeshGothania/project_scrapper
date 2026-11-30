@@ -70,17 +70,36 @@ class _Detect:
 def detect(src: bytes, ctx: dict, cfg, prof: dict, brands: list[str]) -> _Detect:
     c = {**cfg.cv, **(prof.get("cv") or {})}             # a profile may override fixtures / door_swings
     raw = normalise.decode(src)
+    # canonical size: every pixel parameter (wall strokes, text height, room areas) means the same thing
+    # on a 300 px thumbnail and a 1200 px scan
+    raw, size_factor = normalise.canonical_size(raw, prof["normalise"].get("min_long_edge", 700),
+                                                prof["normalise"].get("max_long_edge", 1000),
+                                                prof["normalise"].get("target_long_edge", 900))
     n = prof["normalise"]
     angle = normalise.deskew_angle(raw, n["deskew_min_deg"], n["deskew_max_deg"])
     img = normalise.rotate(raw, angle)
     k = float(c["work_scale"])
+    if n.get("deblock", True):
+        img = normalise.deblock(img)                      # JPEG 8x8 block steps -> ramps (S0)
     work = normalise.upscale(normalise.denoise(img, n["denoise_h"]), k)
     H1, W1 = img.shape[:2]
 
     # S1 + S3
     lay = layers.split_layers(work, k, prof)
-    wmask, winfo = walls_mod.wall_mask(lay.dark, k, prof)
+    # S7a text first: OCR on the original, so letters, dimensions and unit markers ("A") can never be
+    # mistaken for walls - their pixels are taken out of the wall layer
+    reads = text_mod.read_all(img, None, prof)
+    groups = text_mod.group_readings(reads)
+    text_mask = np.zeros_like(lay.dark)
+    for g in groups:
+        x0, y0, x1, y1 = g.box
+        cv2.rectangle(text_mask, (int((x0 - 0.5) * k), int((y0 - 0.5) * k)),
+                      (int((x1 + 0.5) * k), int((y1 + 0.5) * k)), 1, -1)
+    wmask, winfo = walls_mod.wall_mask((lay.dark & (1 - text_mask)).astype(np.uint8), k, prof)
+    winfo["source_scale"] = round(size_factor, 3)
     walls, vinfo = walls_mod.vectorise(wmask, k, prof)
+    if prof["walls"].get("subpixel", True):
+        vinfo.update(walls_mod.refine_subpixel(walls, cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)))
     pbox = cleanup.plan_bbox(walls, (H1, W1))
     if pbox:
         walls = [w for w in walls if pbox[0] <= (w.x0 + w.x1) / 2 <= pbox[2] and pbox[1] <= (w.y0 + w.y1) / 2 <= pbox[3]]
@@ -99,9 +118,16 @@ def detect(src: bytes, ctx: dict, cfg, prof: dict, brands: list[str]) -> _Detect
     win_r = walls_mod.rasterize(windows, wmask.shape, scale=k)
     barrier = (wall_r | wmask | win_r | win_mask).astype(np.uint8)
     gmin, gmax = openings.gap_limits(walls, prof)
-    doors = openings.find_door_gaps(barrier, walls, k, gmin, gmax)
     near_walls = cv2.dilate(wmask, np.ones((int(k) | 1,) * 2, np.uint8))
     thin_ink = (lay.thin & (1 - near_walls)).astype(np.uint8)
+    # gaps up to window length; a gap crossed by thin glazing lines is a window (styles that draw
+    # windows in grey line work rather than blue), the rest are doors / openings up to door width
+    gaps = openings.find_door_gaps(barrier, walls, k, gmin, gmax * prof["openings"].get("window_max_x_door", 2.5))
+    glazed, doors = openings.split_glazing(gaps, lay.thin.astype(np.uint8), k, gmax)
+    if glazed:
+        windows = windows + glazed
+        win_r = walls_mod.rasterize(windows, wmask.shape, scale=k)
+        barrier = (barrier | win_r).astype(np.uint8)
     if c["door_swings"] != "none":
         openings.detect_swings(doors, thin_ink, k, prof["openings"]["arc_min_coverage"])
     # S6
@@ -109,9 +135,6 @@ def detect(src: bytes, ctx: dict, cfg, prof: dict, brands: list[str]) -> _Detect
     roommap = rooms_mod.segment((barrier | door_r).astype(np.uint8), lay.thin, k, prof)
 
     # S7 text
-    walls1x = cv2.resize(wmask, (W1, H1), interpolation=cv2.INTER_AREA)
-    reads = text_mod.read_all(img, walls1x, prof)
-    groups = text_mod.group_readings(reads)
     text_mod.add_rotated_readings(img, groups)
     text_mod.add_crop_readings(img, groups, binarised=prof["text"].get("binarised_vote", False))
     if prof["text"].get("recover_missing", True):
@@ -130,7 +153,14 @@ def detect(src: bytes, ctx: dict, cfg, prof: dict, brands: list[str]) -> _Detect
     junk_boxes = [g.box for g in groups if g.kind == "junk"] + banners
     removed = sorted({" ".join(r.text for r in g.readings[:1]) for g in groups if g.kind == "junk"})
     texts = _blocks(text_mod.pair(groups), roommap)
-    noise = [g for g in groups if g.kind == "noise" and max((r.conf for r in g.readings), default=0)
+    # a room label outside every room: its room leaks to the outside - close it around the label
+    seg_barrier = (barrier | door_r).astype(np.uint8)
+    for t in texts:
+        if t.room_id is None and t.label and t.label_box \
+                and not any(w in t.label.upper() for w in rooms_mod.OUTDOOR):
+            b = t.label_box
+            t.room_id = rooms_mod.recover(roommap, seg_barrier, (b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
+    noise =[g for g in groups if g.kind == "noise" and max((r.conf for r in g.readings), default=0)
              >= prof["text"]["noise_conf"] and g.support == 0 and _inside_room(g, roommap)]
     for i, g in enumerate(noise):                          # confidently read but unparseable -> unread
         texts.append(TextBlock(id=f"u{i + 1}", label_box=list(g.box), label_raw=[r.text for r in g.readings],
@@ -143,7 +173,10 @@ def detect(src: bytes, ctx: dict, cfg, prof: dict, brands: list[str]) -> _Detect
     rooms_mod.classify(rooms, lambda tid: label_of.get(tid))
 
     # S10 scale + dimension choice
-    px_per_ft = _resolve_dims(texts, [r for r in rooms if r.kind != "drop"], cfg.qa_cv["dim_scale_tolerance"])
+    wbox = _walls_box(walls) or pbox
+    bounds = scale_mod.plan_bounds(max(wbox[2] - wbox[0], wbox[3] - wbox[1])) if wbox else None
+    px_per_ft, weak_ppf = _resolve_dims(texts, [r for r in rooms if r.kind != "drop"],
+                                        cfg.qa_cv["dim_scale_tolerance"], bounds)
     # unlabelled regions too small to be a room (wardrobe niches, ducts, closets) need no label
     closet_max = (25.0 * px_per_ft ** 2) if px_per_ft else \
         0.3 * min([r.area_px for r in rooms if r.kind == "room"] or [0])
@@ -210,12 +243,20 @@ def detect(src: bytes, ctx: dict, cfg, prof: dict, brands: list[str]) -> _Detect
     excl = cv2.dilate((wmask | win_r | win_mask).astype(np.uint8), np.ones((int(1.5 * k) | 1,) * 2, np.uint8))
     ink = ((lay.thin | lay.furniture) & (1 - excl) & (1 - text_r) & (1 - door_zone)).astype(np.uint8)
     fixture_list, fixture_ink = [], np.zeros_like(wmask)
-    ppf = px_per_ft or _scale_from_walls(walls)
+    ppf = px_per_ft or weak_ppf or _fallback_scale(rooms, ctx, bounds, walls)
     if c["fixtures"] == "icons":
         from .furnish import furnish
         gray1x = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        from .templates import load as load_templates
+        tpl_dir = cfg.path(c["profiles_dir"]) / "templates" / prof["name"]
+        tpls = load_templates(tpl_dir) if c.get("templates", True) else []
         fixture_list, fixture_ink = furnish(rooms, roommap, texts, ink, gray1x, door_zone, k, ppf, prof,
-                                            decor=c.get("decor", True), barrier=barrier)
+                                            decor=c.get("decor", True), barrier=barrier, templates=tpls,
+                                            openings=[*doors, *windows],
+                                            expected_bedrooms=(ctx or {}).get("bedrooms"))
+        # S8b placement solver: snap to walls, keep inside the room and clear of doors, no collisions
+        from .refine import refine
+        fixture_list = refine(fixture_list, rooms, doors, walls, ppf)
         # the furniture ink inside rooms is explained by the icons that stand for it
         fixture_ink = (fixture_ink | (ink & (roommap.labels > 0))).astype(np.uint8)
     elif c["fixtures"] == "trace":
@@ -256,6 +297,18 @@ def _centre_in(poly, box) -> bool:
     cx = sum(p[0] for p in poly) / len(poly)
     cy = sum(p[1] for p in poly) / len(poly)
     return box[0] < cx < box[2] and box[1] < cy < box[3]
+
+
+def _fallback_scale(rooms, ctx: dict, bounds, walls) -> float:
+    """px/ft for drawing when no set of dimensions agreed: the listing's area against the drawn room floors,
+    kept inside the plausible range for the plan's size; else the wall thickness."""
+    floor = sum(r.area_px for r in rooms if r.kind not in ("outdoor", "shaft", "drop"))
+    s = scale_mod.from_area(floor, (ctx or {}).get("area_sqft"), (ctx or {}).get("area_type"))
+    if s is None:
+        s = _scale_from_walls(walls)
+    if bounds:
+        s = min(max(s, bounds[0]), bounds[1])
+    return s
 
 
 def _scale_from_walls(walls) -> float:
@@ -304,8 +357,10 @@ def _blocks(pairs, roommap) -> list[TextBlock]:
     return out
 
 
-def _resolve_dims(texts: list[TextBlock], rooms, tol: float) -> float | None:
-    """S10: plan scale from unambiguous rooms, then the best reading of every dimension."""
+def _resolve_dims(texts: list[TextBlock], rooms, tol: float, bounds=None) -> tuple[float | None, float | None]:
+    """S10: plan scale from unambiguous rooms, then the best reading of every dimension.
+    Returns (scale, weak): the scale agreed by >= 2 rooms (or None), and the scale of rooms whose written
+    shape matches the drawn one (for drawing when no two rooms agree)."""
     by_room = {r.id: r for r in rooms}
     counts: dict[str, int] = {}
     for t in texts:
@@ -322,12 +377,17 @@ def _resolve_dims(texts: list[TextBlock], rooms, tol: float) -> float | None:
     for t in texts:
         cands = getattr(t, "_cands", None)
         g = geom(t)
-        if cands and g and cands[0][0].b is not None:
+        if cands and g and cands[0][0].b is not None and scale_mod.plausible_dim(cands[0][0], t.label):
             samples.append((cands[0][0], g[0], g[1]))
             owners.append(t)
-    s, inliers = scale_mod.solve(samples, tol)
+    s, inliers = scale_mod.solve(samples, tol, bounds)
+    # one room can't set the scale for checking dimensions; but a room whose written shape matches its
+    # drawn one closely is the best scale there is for drawing furniture (kept as the weak estimate)
+    good = [scale_mod.estimate(d, w, h) for d, w, h in samples if scale_mod.ratio_error(d, w, h) <= 0.05]
+    good = [e for e in good if e and (bounds is None or bounds[0] <= e <= bounds[1])]
+    weak = float(np.median(good)) if good else None
     if s is not None and len(inliers) < 2:
-        s = None                                             # one room can't set the scale on its own
+        s = None
     for t in texts:
         cands = getattr(t, "_cands", None)
         if not cands:
@@ -343,6 +403,8 @@ def _resolve_dims(texts: list[TextBlock], rooms, tol: float) -> float | None:
                 elif d.b is not None:
                     err = scale_mod.ratio_error(d, g[0], g[1])
                     f = math.exp(-((err / 0.2) ** 2) / 2)
+            if d.b is not None and not scale_mod.plausible_dim(d, t.label):
+                f *= 0.05                                    # a 39'3" toilet: an OCR misread
             scored.append((v * max(f, 0.02), v, d, err))
         scored.sort(key=lambda x: -x[0])
         best = scored[0]
@@ -356,7 +418,7 @@ def _resolve_dims(texts: list[TextBlock], rooms, tol: float) -> float | None:
         if len(scored) > 1 and scored[1][0] >= 0.75 * best[0] and scored[1][2].text() != t.dim:
             t.flags.append("ambiguous_dimension")
         del t._cands
-    return round(s, 3) if s else None
+    return (round(s, 3) if s else None), weak
 
 
 # ---------------------------------------------------------------------------------------------- public API
@@ -372,7 +434,7 @@ def redraw(src: bytes, ctx: dict, cfg, builder: str | None = None, brands: list[
         scene.mode = "raster"
     raster = None
     if scene.mode == "raster":
-        raster = {"k": det.k, "walls": det.wmask, "windows": det.window_mask, "fixtures": det.fixture_ink}
+        raster = {"k": det.k, "walls": det.wmask, "windows": det.window_mask}
     fonts = _fonts(cfg)
     tex = c.get("floor_texture", True)
     png, w, h = render_png(scene, fonts, cfg.floorplans["max_long_edge"], c["render_supersample"], raster=raster,
@@ -408,7 +470,7 @@ def rerender(scene: Scene, ctx: dict, cfg, src: bytes | None = None, brands: lis
     if scene.mode == "raster" and src is not None:
         prof = select_profile(None, None, cfg.path(c["profiles_dir"]), forced=scene.profile)
         det = detect(src, ctx, cfg, prof, brands or [])
-        raster = {"k": det.k, "walls": det.wmask, "windows": det.window_mask, "fixtures": det.fixture_ink}
+        raster = {"k": det.k, "walls": det.wmask, "windows": det.window_mask}
     elif scene.mode == "raster":
         scene.mode = "vector"
     fonts = _fonts(cfg)

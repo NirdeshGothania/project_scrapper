@@ -30,7 +30,7 @@ text_rpm  = 60
 # "cv"     - deterministic OpenCV redraw, no generative AI, no API calls (PLAN_cv_floorplan_redraw.md)
 # "vertex" - Gemini image models (PLAN_vertex_enrichment.md); needs a paid GCP billing account
 engine              = "cv"
-prompt_version      = "fp-cv2"     # bump to regenerate everything in a new style (fp-cv2: icon library, railings; vertex engine: "fp-v2")
+prompt_version      = "fp-cv5"     # bump to regenerate everything in a new style (fp-cv5: robust scale, planned beds, leak closing; fp-cv4: canonical size, glazing, template shape check; vertex engine: "fp-v2")
 max_attempts        = 3
 concurrency         = 3            # plans processed in parallel; the rate limiter keeps calls under quota
 max_long_edge       = 2048
@@ -73,6 +73,8 @@ profiles_dir       = "assets/cv_profiles"
 profile            = ""            # force a profile; empty = by builder name, then by palette, then generic
 debug              = false         # also write stage overlays for published plans (enrich.py --debug)
 publish_svg        = true          # upload the vector SVG next to the PNG (homish.svg_url)
+publish_dxf        = false         # also upload the CAD drawing (R12 DXF; always kept in floorplans_homish/dxf/)
+templates          = true          # find the builder's own symbols (assets/cv_profiles/templates/<profile>/)
 
 [qa_cv]
 # Deterministic QA (S12). A plan that fails any check goes to review/<key>/ - nothing is guessed.

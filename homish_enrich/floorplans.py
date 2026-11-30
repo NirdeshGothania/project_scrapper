@@ -417,7 +417,7 @@ class FloorPlanStage:
             entry.update(status="needs_review", reasons=list(q["reasons"]))
         log.info("cv      %-45s %s %s %.1fs", ctx["label"][:45], entry["status"], res.scene.mode, res.seconds)
         if entry["status"] == "published":
-            self._publish(entry, ctx, res.png, sha, svg=res.svg)
+            self._publish(entry, ctx, res.png, sha, svg=res.svg, scene=res.scene)
             if self.cfg.cv.get("debug"):
                 self._write_cv_review(key, src, res, ctx, entry, folder_name="debug")
         else:
@@ -482,7 +482,7 @@ class FloorPlanStage:
             if res.qa["pass"] or (scene.reviewed and not res.qa["source_mismatch"]):
                 # a person signed the scene off: the scene-only checks that remain are advisory
                 entry.update(status="published", reasons=[], advisory=res.qa["reasons"])
-                self._publish(entry, ctx, res.png, e["source_sha256"], svg=res.svg)
+                self._publish(entry, ctx, res.png, e["source_sha256"], svg=res.svg, scene=res.scene)
             else:
                 entry.update(status="needs_review",
                              reasons=(["source_details_mismatch", *res.qa["source_mismatch"]]
@@ -500,8 +500,12 @@ class FloorPlanStage:
         (folder / "plan.svg").write_text(res.svg, encoding="utf-8")
         (folder / "render.png").write_bytes(compose(res.png, lines, self.cfg)[0])
         (folder / "render.svg").write_text(compose_svg(res.svg, lines, self.cfg), encoding="utf-8")
+        from .cv.dxf import scene_to_dxf
+        (folder / "plan.dxf").write_text(scene_to_dxf(res.scene, textures=self.cfg.cv.get("floor_texture", True)),
+                                         encoding="ascii")
 
-    def _publish(self, entry: dict, ctx: dict, image: bytes, sha: str, svg: str | None = None):
+    def _publish(self, entry: dict, ctx: dict, image: bytes, sha: str, svg: str | None = None,
+                 scene=None):
         slug = file_slug(ctx)
         final, fw, fh = compose(image, strip_lines(ctx, self.fp["show_variant_in_strip"]), self.cfg)
         sha8 = hashlib.sha256(f"{sha}|{self.pv}|{entry['model']}".encode()).hexdigest()[:8]
@@ -515,6 +519,17 @@ class FloorPlanStage:
         url = self.uploader.upload(final, name)
         entry.update({"gcs_uri": f"gs://{self.cfg.gcp['bucket']}/{name}", "homish_url": url,
                       "width": fw, "height": fh, "local_path": str(local)})
+        if scene is not None:
+            # the redraw as a CAD drawing (R12 DXF, AIA layers, furniture as blocks) - kept locally,
+            # uploaded only with [cv] publish_dxf
+            from .cv.dxf import scene_to_dxf
+            dxf = scene_to_dxf(scene, textures=self.cfg.cv.get("floor_texture", True))
+            (folder / "dxf").mkdir(parents=True, exist_ok=True)
+            (folder / "dxf" / f"{slug}_{sha8}.dxf").write_text(dxf, encoding="ascii")
+            if self.cfg.cv.get("publish_dxf", False):
+                entry["dxf_url"] = self.uploader.upload(dxf.encode("ascii"), name[:-4] + ".dxf",
+                                                        content_type="image/vnd.dxf")
+            entry["rooms"] = scene.room_schedule()
         if svg is not None:
             # the SVG carries the same info strip + watermark as the PNG
             svg = compose_svg(svg, strip_lines(ctx, self.fp["show_variant_in_strip"]), self.cfg)
@@ -566,6 +581,10 @@ class FloorPlanStage:
             }
             if e.get("engine") == "cv":
                 img["homish"]["svg_url"] = e.get("svg_url") if e.get("status") == "published" else None
+                if e.get("dxf_url"):
+                    img["homish"]["dxf_url"] = e["dxf_url"] if e.get("status") == "published" else None
+                if e.get("rooms"):
+                    img["homish"]["rooms"] = e["rooms"]          # room schedule: label, dimension, area
             counts[e.get("status", "error") if e.get("status") in counts else "error"] += 1
             counts["cached"] += 1 if res.get("cached") else 0
         return {"images": len(jobs), **counts}

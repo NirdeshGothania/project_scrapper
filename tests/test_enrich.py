@@ -329,7 +329,7 @@ class CvFloorPlanStageTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.cfg = load_config()
-        self.cfg.floorplans.update(engine="cv", prompt_version="fp-cv2", concurrency=1)
+        self.cfg.floorplans.update(engine="cv", prompt_version="fp-cv4", concurrency=1)
         self.src = self.plan_src
         self._orig_download = fp_mod.download
         fp_mod.download = lambda url, retries=3: self.src
@@ -365,6 +365,9 @@ class CvFloorPlanStageTest(unittest.TestCase):
         self.assertIn(b'id="watermark"', svg)                               # same strip + mark as the PNG
         self.assertIn("Prestige Shantiniketan".encode(), svg)
         self.assertEqual((h["qa"]["bedrooms"], h["qa"]["toilets"]), (2, 1))
+        # room schedule (area from each written dimension) and the CAD drawing kept locally
+        self.assertTrue(any(r["area_source"] == "dimension" and r["area_sqft"] for r in h["rooms"]))
+        self.assertTrue(list((self.tmp / "floorplans_homish" / "dxf").glob("*.dxf")))
         self.assertTrue(list((self.tmp / "floorplans_homish" / "svg").glob("*.svg")))
         # rerun: cached, nothing redrawn or uploaded
         _, s2, up2 = self.run_stage()
@@ -377,11 +380,12 @@ class CvFloorPlanStageTest(unittest.TestCase):
         self.assertEqual(h["reasons"][0], "source_details_mismatch")
         self.assertEqual(up.objects, {})
         review = next((self.tmp / "review").iterdir())
-        for name in ("scene.json", "render.png", "render.svg", "plan.png", "plan.svg", "qa.json",
+        for name in ("scene.json", "render.png", "render.svg", "plan.png", "plan.svg", "plan.dxf", "qa.json",
                      "debug/05_rooms.png", "original.jpg"):
             self.assertTrue((review / name).exists(), name)
         # render.* = what would be published (plan + info strip + watermark); plan.* = the bare redraw
-        self.assertGreater(Image.open(review / "render.png").height, Image.open(review / "plan.png").height)
+        with Image.open(review / "render.png") as full, Image.open(review / "plan.png") as bare:
+            self.assertGreater(full.height, bare.height)
         self.assertIn('id="watermark"', (review / "render.svg").read_text(encoding="utf-8"))
 
     def test_unreadable_plan_goes_to_review_never_published(self):

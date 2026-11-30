@@ -126,6 +126,28 @@ def find_door_gaps(barrier: np.ndarray, walls: list[Wall], k: float, gmin: float
     return _dedupe(doors)
 
 
+def split_glazing(gaps: list[Door], thin: np.ndarray, k: float, door_max: float,
+                  min_cover: float = 0.7) -> tuple[list[Window], list[Door]]:
+    """Gaps whose wall band is crossed by thin lines running along most of the gap are windows (glazing
+    drawn as two or three parallel lines); the others are doors - kept only up to door width."""
+    H, W = thin.shape
+    windows, doors = [], []
+    for g in gaps:
+        x0, y0, x1, y1 = (int(round(v * k)) for v in (g.x0, g.y0, g.x1, g.y1))
+        x0, y0, x1, y1 = max(0, x0), max(0, y0), min(W, x1), min(H, y1)
+        band = thin[y0:y1, x0:x1]
+        glazing = False
+        if band.size and min(band.shape) > 0:
+            # fraction of the gap length each line (row for an h wall, column for a v wall) covers
+            cover = band.mean(axis=1) if g.orient == "h" else band.mean(axis=0)
+            glazing = int((cover >= min_cover).sum()) >= max(1, int(0.6 * k))   # a line >= ~0.6 px thick
+        if glazing:
+            windows.append(Window(g.x0, g.y0, g.x1, g.y1, g.orient))
+        elif g.width <= door_max:
+            doors.append(g)
+    return windows, doors
+
+
 def _iou(a, b) -> float:
     ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
     iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))

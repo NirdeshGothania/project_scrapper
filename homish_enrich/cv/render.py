@@ -121,7 +121,16 @@ def room_kinds(scene: Scene) -> dict[str, str]:
     return out
 
 
-TEXTURE = {"bedroom": "planks", "servant": "planks", "study": "planks", "toilet": "tiles", "kitchen": "tiles",
+# drawing order of furniture: floor-level first, items that sit ON others (sink on a counter) last
+Z_ORDER = {"rug": 0, "counter": 1, "vanity": 1, "shower": 1, "bathtub": 1}
+Z_ON_TOP = {"sink": 3, "hob": 3, "basin": 3, "plant": 4}
+
+
+def fixtures_in_order(fixtures):
+    return sorted(fixtures, key=lambda f: Z_ON_TOP.get(f.icon, Z_ORDER.get(f.icon, 2)))
+
+
+TEXTURE_KINDS = {"bedroom": "planks", "servant": "planks", "study": "planks", "toilet": "tiles", "kitchen": "tiles",
            "utility": "tiles", "balcony": "deck"}
 
 
@@ -256,48 +265,21 @@ def _door_geometry(d):
 
 # ---------------------------------------------------------------------------------------------- textures
 def _texture_lines(kind: str, poly, ppf: float) -> list[tuple[tuple[float, float], tuple[float, float]]]:
-    """Subtle floor pattern lines (scene px), clipped later to the room polygon."""
+    """Floor-finish hatch for a room type (hatch.py, PAT semantics), already clipped to the room.
+    Planks run along the room's long side, deck boards across a balcony's long side, and tiles are set
+    out from the room's corner, the way a floor is laid."""
+    from .hatch import floor_pattern_for, hatch
+    pat = floor_pattern_for(kind)
+    if not pat:
+        return []
     xs, ys = [p[0] for p in poly], [p[1] for p in poly]
-    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-    tex = TEXTURE.get(kind)
-    out = []
-    if tex == "planks":
-        step = 0.55 * ppf
-        horizontal = (x1 - x0) >= (y1 - y0)
-        if horizontal:
-            y = y0 + step
-            while y < y1:
-                out.append(((x0, y), (x1, y)))
-                y += step
-        else:
-            x = x0 + step
-            while x < x1:
-                out.append(((x, y0), (x, y1)))
-                x += step
-    elif tex == "tiles":
-        step = 1.5 * ppf
-        x = x0 + step
-        while x < x1:
-            out.append(((x, y0), (x, y1)))
-            x += step
-        y = y0 + step
-        while y < y1:
-            out.append(((x0, y), (x1, y)))
-            y += step
-    elif tex == "deck":
-        step = 0.45 * ppf
-        vertical = (x1 - x0) >= (y1 - y0)                      # slats across the long side
-        if vertical:
-            x = x0 + step
-            while x < x1:
-                out.append(((x, y0), (x, y1)))
-                x += step
-        else:
-            y = y0 + step
-            while y < y1:
-                out.append(((x0, y), (x1, y)))
-                y += step
-    return out
+    wide = (max(xs) - min(xs)) >= (max(ys) - min(ys))
+    angle = 0.0
+    if pat == "HM-PLANK" and not wide:
+        angle = 90.0
+    elif pat == "HM-DECK" and wide:
+        angle = 90.0
+    return hatch(pat, poly, ppf, angle=angle, origin=(min(xs), min(ys)))
 
 
 def _clip_lines(lines, poly):
@@ -347,9 +329,9 @@ def render_png(scene: Scene, fonts: tuple[str, str], max_long_edge: int = 2048, 
         fill = STYLE["outdoor"] if kind == "balcony" else STYLE["service"] if kind == "utility" else \
             STYLE["shaft"] if kind == "shaft" else STYLE["floor"]
         d.polygon(pts, fill=fill)
-        if textures and kind in TEXTURE:
+        if textures and kind in TEXTURE_KINDS:
             col = STYLE["deck"] if kind == "balcony" else STYLE["texture"]
-            for a, b in _clip_lines(_texture_lines(kind, r.polygon, ppf), r.polygon):
+            for a, b in _texture_lines(kind, r.polygon, ppf):
                 d.line([fr.p(*a), fr.p(*b)], fill=col, width=max(1, int(round(0.9 * unit))))
     # railings: balcony / utility edges (walls drawn later cover the parts that are real walls)
     for r in scene.rooms:
@@ -362,9 +344,9 @@ def render_png(scene: Scene, fonts: tuple[str, str], max_long_edge: int = 2048, 
             _draw_shaft(d, [fr.p(*p) for p in r.polygon], lw)
 
     if raster is not None:
-        _paint_masks(img, fr, raster)
-    else:
-        for f in scene.fixtures:
+        _paint_masks(img, fr, raster)                   # walls / windows of the original, recoloured
+    if True:                                            # furniture: library icons in both modes
+        for f in fixtures_in_order(scene.fixtures):
             if f.icon:
                 for kind, pts, st in icon_lib.place(f.icon, f.cx, f.cy, f.w, f.d, f.rot, ppf, f.params):
                     fill, stroke, sw = icon_lib.STYLES[st]
@@ -423,6 +405,7 @@ def render_png(scene: Scene, fonts: tuple[str, str], max_long_edge: int = 2048, 
             _draw_shaft(d, pts, lw)
         elif sym.kind == "north":
             d.polygon(pts, fill=STYLE["wall"])
+    halo = max(1, int(round(2.2 * unit)))
     for td in layout_text(scene, fr, fonts, scale=1.0):
         font = _font(fonts, False, td.size)
         colour = STYLE["label"] if td.bold else STYLE["dim"]
@@ -430,11 +413,14 @@ def render_png(scene: Scene, fonts: tuple[str, str], max_long_edge: int = 2048, 
             tw = int(_text_w(font, td.text) + td.size)
             th = int(td.size * 1.6)
             tile = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
-            ImageDraw.Draw(tile).text((tw / 2, th / 2), td.text, font=font, fill=colour + (255,), anchor="mm")
+            ImageDraw.Draw(tile).text((tw / 2, th / 2), td.text, font=font, fill=colour + (255,), anchor="mm",
+                                      stroke_width=halo, stroke_fill=STYLE["floor"] + (255,))
             tile = tile.rotate(-90 if td.rotation == "cw" else 90, expand=True)
             img.paste(tile, (int(td.x - tile.width / 2), int(td.y - tile.height / 2)), tile)
         else:
-            d.text((td.x, td.y), td.text, font=font, fill=colour, anchor="mm")
+            # halo in the floor colour (a CAD "background mask"): legible over a chair or a table edge
+            d.text((td.x, td.y), td.text, font=font, fill=colour, anchor="mm", stroke_width=halo,
+                   stroke_fill=STYLE["floor"])
     if ss > 1:
         img = img.resize((fr0.W, fr0.H), Image.LANCZOS)
     buf = io.BytesIO()
@@ -495,9 +481,9 @@ def render_svg(scene: Scene, fonts: tuple[str, str], max_long_edge: int = 2048, 
         fill = STYLE["outdoor"] if kind == "balcony" else STYLE["service"] if kind == "utility" else \
             STYLE["shaft"] if kind == "shaft" else STYLE["floor"]
         o.append(f'<polygon id="{r.id}" class="{kind}" points="{pts(r.polygon)}" fill="{_hex(fill)}"/>')
-        if textures and kind in TEXTURE:
+        if textures and kind in TEXTURE_KINDS:
             col = STYLE["deck"] if kind == "balcony" else STYLE["texture"]
-            segs = _clip_lines(_texture_lines(kind, r.polygon, ppf), r.polygon)
+            segs = _texture_lines(kind, r.polygon, ppf)
             if segs:
                 path = " ".join("M{:.1f},{:.1f} L{:.1f},{:.1f}".format(*fr.p(*a), *fr.p(*b)) for a, b in segs)
                 o.append(f'<path d="{path}" stroke="{_hex(col)}" stroke-width="{0.9 * unit:.2f}" fill="none"/>')
@@ -511,7 +497,7 @@ def render_svg(scene: Scene, fonts: tuple[str, str], max_long_edge: int = 2048, 
         if kinds.get(r.id) == "shaft" and len(r.polygon) >= 3:
             o.append(_svg_shaft([fr.p(*p) for p in r.polygon], unit))
     o.append('</g><g id="fixtures" stroke-linejoin="round">')
-    for f in scene.fixtures:
+    for f in fixtures_in_order(scene.fixtures):
         if f.icon:
             o.append(f'<g class="icon-{f.icon}">')
             for kind, pp, st in icon_lib.place(f.icon, f.cx, f.cy, f.w, f.d, f.rot, ppf, f.params):
@@ -575,8 +561,9 @@ def render_svg(scene: Scene, fonts: tuple[str, str], max_long_edge: int = 2048, 
         if td.vertical:
             rot = f' transform="rotate({90 if td.rotation == "cw" else -90} {td.x:.1f} {td.y:.1f})"'
         colour = STYLE["label"] if td.bold else STYLE["dim"]
-        o.append(f'<text x="{td.x:.1f}" y="{td.y:.1f}" font-size="{td.size:.1f}" fill="{_hex(colour)}"{rot}>'
-                 f'{escape(td.text)}</text>')
+        o.append(f'<text x="{td.x:.1f}" y="{td.y:.1f}" font-size="{td.size:.1f}" fill="{_hex(colour)}" '
+                 f'stroke="{_hex(STYLE["floor"])}" stroke-width="{2.2 * unit * 2:.1f}" paint-order="stroke"'
+                 f' stroke-linejoin="round"{rot}>{escape(td.text)}</text>')
     o.append("</g></svg>")
     return "\n".join(o)
 

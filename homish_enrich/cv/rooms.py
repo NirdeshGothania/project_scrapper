@@ -181,9 +181,81 @@ def segment(barrier: np.ndarray, thin: np.ndarray, k: float, prof: dict) -> Room
         poly = [[px + x / k, py + y / k] for px, py in _polygon(comp, k, eps)]
         rm.rooms.append(Room(id=rid, polygon=_manhattan(poly, 0.8), kind="outdoor_candidate",
                              area_px=float(area) / (k * k)))
+    # exterior third pass: a room whose outer wall has a gap with nothing drawn in it (a window the
+    # detector missed, a glazed corner) leaks into the outside. Bridge the gaps between collinear wall
+    # ends - horizontal walls along x, vertical walls along y, up to about a window's width - and take what
+    # becomes enclosed as candidates; only a labelled one becomes a room (classify), so recesses of the
+    # building outline stay outside.
+    ys_, xs_ = np.nonzero(bar)
+    if ys_.size:
+        span = max(int(xs_.max() - xs_.min()), int(ys_.max() - ys_.min()))
+        g = max(5, int(0.10 * span)) | 1
+        bridged = cv2.morphologyEx(bar, cv2.MORPH_CLOSE, np.ones((1, g), np.uint8))
+        bridged |= cv2.morphologyEx(bar, cv2.MORPH_CLOSE, np.ones((g, 1), np.uint8))
+        rest = ((out == 0) & (bridged == 0)).astype(np.uint8)
+        n3, lbl3, st3, _ = cv2.connectedComponentsWithStats(rest, connectivity=4)
+        border3 = set(np.unique(np.concatenate([lbl3[0], lbl3[-1], lbl3[:, 0], lbl3[:, -1]])).tolist())
+        base3 = int(out.max()) + 1
+        for j in range(1, n3):
+            if j in border3:
+                continue
+            x, y, w, h, area = st3[j]
+            if area < min_area:
+                continue
+            lab = base3 + j
+            nid += 1
+            rid = f"r{nid}"
+            out[lbl3 == j] = lab
+            rm.by_label[lab] = rid
+            comp = (lbl3[y:y + h, x:x + w] == j).astype(np.uint8)
+            poly = [[px + x / k, py + y / k] for px, py in _polygon(comp, k, eps)]
+            rm.rooms.append(Room(id=rid, polygon=_manhattan(poly, 0.8), kind="outdoor_candidate",
+                                 area_px=float(area) / (k * k)))
     rm.labels = out
     del shaft_max
     return rm
+
+
+def recover(rm: RoomMap, barrier: np.ndarray, x: float, y: float,
+            fractions=(0.10, 0.15, 0.20, 0.25)) -> str | None:
+    """A room label that lands outside every room proves a room is there: its walls leak to the outside
+    through gaps nothing was detected in (missed windows, a corner drawn open). Bridge the gaps between
+    collinear wall ends, a little more each try, until the label is enclosed in a region of room size
+    (0.5-30 % of the plan's extent); add that region as a room. Returns its id."""
+    k = rm.k
+    H, W = rm.labels.shape
+    xi, yi = int(x * k), int(y * k)
+    if not (0 <= xi < W and 0 <= yi < H):
+        return None
+    bar = cv2.dilate(barrier, np.ones((3, 3), np.uint8))
+    ys_, xs_ = np.nonzero(bar)
+    if not ys_.size:
+        return None
+    span_w, span_h = int(xs_.max() - xs_.min()), int(ys_.max() - ys_.min())
+    span = max(span_w, span_h)
+    plan = float(span_w * span_h)
+    for f in fractions:
+        g = max(5, int(f * span)) | 1
+        closed = cv2.morphologyEx(bar, cv2.MORPH_CLOSE, np.ones((1, g), np.uint8))
+        closed |= cv2.morphologyEx(bar, cv2.MORPH_CLOSE, np.ones((g, 1), np.uint8))
+        free = ((rm.labels == 0) & (closed == 0)).astype(np.uint8)
+        if not free[yi, xi]:
+            continue
+        n, lbl, st, _ = cv2.connectedComponentsWithStats(free, connectivity=4)
+        j = int(lbl[yi, xi])
+        bx, by, bw, bh, area = st[j]
+        touches = bx == 0 or by == 0 or bx + bw >= W or by + bh >= H
+        if touches or not (0.005 * plan <= area <= 0.30 * plan):
+            continue
+        lab = int(rm.labels.max()) + 1
+        rid = f"r{len(rm.rooms) + 1}x"
+        rm.labels[lbl == j] = lab
+        rm.by_label[lab] = rid
+        comp = (lbl[by:by + bh, bx:bx + bw] == j).astype(np.uint8)
+        poly = [[px + bx / k, py + by / k] for px, py in _polygon(comp, k, 0.75 * k)]
+        rm.rooms.append(Room(id=rid, polygon=_manhattan(poly, 0.8), area_px=float(area) / (k * k)))
+        return rid
+    return None
 
 
 OUTDOOR = ["BAL", "BALCONY", "DECK", "TERRACE", "SIT OUT", "SITOUT", "VERANDAH", "GARDEN", "PORCH", "OTS"]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import warnings
 
 import cv2
 import numpy as np
@@ -13,6 +14,85 @@ def decode(data: bytes) -> np.ndarray:
     if img is None:
         raise ValueError("could not decode the floor-plan image")
     return img
+
+
+BLOCK = 8          # JPEG block size
+EDGE = 16.0        # steps this large are image edges: never smoothed, left out of the grid measurement
+PEAK = 1.12        # block-edge mean step vs elsewhere (VectorCraft uses 1.5 for general images; the
+                   # 99acres plans measure 1.14-1.39, always at offset 0 in both directions)
+FLAT = 6.0         # both sides of a block edge must vary less than this to be smoothed
+
+
+def block_grid(gray: np.ndarray, axis: int) -> int | None:
+    """Offset (0-7) of the 8 x 8 block edges along `axis` (1 = columns, 0 = rows), or None when the image
+    shows no block grid. The mean step between neighbouring pixels (edges left out) peaks at one position
+    in every eight in a block-coded image (idea: VectorCraft's trace/deblock.rs)."""
+    g = gray.astype(np.float32)
+    diff = np.abs(np.diff(g, axis=axis))
+    diff[diff >= EDGE] = np.nan
+    with warnings.catch_warnings():                     # a column of edges only is an all-NaN slice
+        warnings.simplefilter("ignore", RuntimeWarning)
+        prof = np.nanmean(diff, axis=0 if axis == 1 else 1)
+    if prof.size < 4 * BLOCK:
+        return None
+    pos = np.arange(prof.size) + 1                      # diff i is the step between pixel i and i+1
+    means = np.array([np.nanmean(prof[(pos % BLOCK) == o]) for o in range(BLOCK)])
+    best = int(np.nanargmax(means))
+    rest = np.nanmean(np.delete(means, best))
+    if not np.isfinite(means[best]) or means[best] <= 0:
+        return None
+    if np.isfinite(rest) and rest <= 0:
+        return best                                       # steps only at block edges: the clearest grid
+    if not np.isfinite(rest) or means[best] < PEAK * rest:
+        return None
+    return best
+
+
+def deblock(img: np.ndarray) -> np.ndarray:
+    """Smooth the 8 x 8 block steps of a JPEG away, as ramps over the eight pixels around each block edge,
+    where the step is small and both sides are flat (large steps are image edges and are kept) - the same
+    treatment as the deblocking filters of ITU-T H.263 Annex J. No grid found: image returned unchanged."""
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    out = img.astype(np.float32)
+    ramp = (np.arange(BLOCK) + 0.5) / BLOCK                     # 1/16 .. 15/16
+    for axis in (1, 0):
+        off = block_grid(gray, axis)
+        if off is None:
+            continue
+        a = out if axis == 1 else out.transpose(1, 0, 2)
+        gh = gray.astype(np.float32) if axis == 1 else gray.astype(np.float32).T
+        W = a.shape[1]
+        for c in range(off if off >= 4 else off + BLOCK, W - 4, BLOCK):
+            left, right = a[:, c - 4:c, :], a[:, c:c + 4, :]
+            step = a[:, c, :] - a[:, c - 1, :]                      # per row, per channel
+            gl, gr = gh[:, c - 4:c], gh[:, c:c + 4]
+            flat = ((gl.max(1) - gl.min(1)) < FLAT) & ((gr.max(1) - gr.min(1)) < FLAT) & \
+                   (np.abs(gh[:, c] - gh[:, c - 1]) < EDGE)
+            if not flat.any():
+                continue
+            s = np.where(flat[:, None], step, 0.0)
+            # target: a ramp from the left value to the right value across the 8 pixels
+            left += s[:, None, :] * ramp[None, :4, None]
+            right += s[:, None, :] * (ramp[None, 4:, None] - 1.0)
+        out = a if axis == 1 else a.transpose(1, 0, 2)
+    return np.clip(np.rint(out), 0, 255).astype(np.uint8)
+
+
+def canonical_size(img: np.ndarray, min_long: int = 700, max_long: int = 1000,
+                   target: int = 900) -> tuple[np.ndarray, float]:
+    """Bring a plan to a canonical size: sources come as 300 px thumbnails and 1200 px scans of the same
+    drawing style. Too small -> LANCZOS up to `target`; too large -> AREA down to `target`. Returns
+    (image, factor applied)."""
+    h, w = img.shape[:2]
+    long = max(h, w)
+    if min_long <= long <= max_long:
+        return img, 1.0
+    f = target / float(long)
+    interp = cv2.INTER_LANCZOS4 if f > 1 else cv2.INTER_AREA
+    out = cv2.resize(img, (int(round(w * f)), int(round(h * f))), interpolation=interp)
+    if f > 1:                                   # restore some crispness lost to upsampling
+        out = sharpen(out, sigma=1.0, amount=0.5)
+    return out, f
 
 
 def denoise(img: np.ndarray, h: float) -> np.ndarray:
