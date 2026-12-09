@@ -1,5 +1,5 @@
 """
-Offline tests for the enrichment pipeline - no GCP needed (Vertex + GCS are faked).
+Offline tests for the enrichment stages - no GCP needed (Vertex is faked; nothing is uploaded anywhere).
 
     python -m unittest tests.test_enrich -v
 """
@@ -22,9 +22,10 @@ sys.path.insert(0, str(ROOT))
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
 from homish_enrich import floorplans as fp_mod  # noqa: E402
+from homish_enrich.bundle import BundleWriter  # noqa: E402
 from homish_enrich.config import load_config  # noqa: E402
 from homish_enrich.description import DescriptionStage, build_facts, fact_check  # noqa: E402
-from homish_enrich.floorplans import FloorPlanStage, build_prompt  # noqa: E402
+from homish_enrich.floorplans import FloorPlanStage  # noqa: E402
 from homish_enrich.manifest import Manifest  # noqa: E402
 from homish_enrich.plan_context import build_plan_context, file_slug, parse_unit_name, strip_lines  # noqa: E402
 from homish_enrich.watermark import compose  # noqa: E402
@@ -88,44 +89,16 @@ SPEC = {"rooms": [{"label": "BED RM-1", "dimension": "12'0\"X14'0\""}, {"label":
 
 
 class FakeVertex:
-    """mode: 'good' (returns a faithful copy), 'blank' (unusable redraw),
-    'source_mismatch' (the drawing itself shows 3 bedrooms - caught by the spec, before any image),
-    'vision_mismatch' (spec agrees, but the reviewer sees 3 bedrooms in the original)."""
+    """Description model only: Google Cloud is used for nothing else."""
 
-    def __init__(self, mode="good", description=None):
-        self.mode, self.description = mode, description
-        self.calls = {"image": 0, "text": 0}
-        self.references = None
-
-    def edit_image(self, image_bytes, mime, prompt, aspect, references=None):
-        from homish_enrich.gcp import ImageResult
-        self.calls["image"] += 1
-        self.last_prompt, self.references = prompt, references
-        return ImageResult(blank_plan() if self.mode == "blank" else image_bytes, "gemini-2.5-flash-image")
+    def __init__(self, description=None):
+        self.description = description
+        self.calls = {"text": 0}
 
     def generate_json(self, contents, schema, system=None, temperature=0.2):
         self.calls["text"] += 1
-        if schema.__name__ == "DescriptionOut":
-            return self.description
-        if schema.__name__ == "PlanSpec":
-            return dict(SPEC, bedrooms=3) if self.mode == "source_mismatch" else copy.deepcopy(SPEC)
-        good = self.mode == "good"
-        return {"same_layout": good, "room_count_original": 5, "room_count_new": 5 if self.mode != "blank" else 0,
-                "bedrooms_original": 3 if self.mode == "vision_mismatch" else 2,
-                "bedrooms_new": 2 if self.mode != "blank" else 0,
-                "toilets_original": 1, "toilets_new": 1 if self.mode != "blank" else 0,
-                "extras_found": [], "missing_or_changed": [] if self.mode != "blank" else ["everything"],
-                "has_foreign_branding": False, "has_added_text": False,
-                "verdict": "pass" if good else "fail"}
-
-
-class FakeUploader:
-    def __init__(self):
-        self.objects = {}
-
-    def upload(self, data, name, content_type="image/png"):
-        self.objects[name] = data
-        return f"https://storage.googleapis.com/homish-media/{name}"
+        assert schema.__name__ == "DescriptionOut", schema.__name__
+        return self.description
 
 
 class NameParserTest(unittest.TestCase):
@@ -159,10 +132,9 @@ class NameParserTest(unittest.TestCase):
     def test_context_has_no_price_or_sellers(self):
         plan = RECORD["floor_plans"]["plans"][0]
         ctx = build_plan_context(plan, plan["images_2d"][0], RECORD)
-        dumped = json.dumps(ctx) + build_prompt(ctx) + " ".join(strip_lines(ctx))
+        dumped = json.dumps(ctx) + " ".join(strip_lines(ctx))
         self.assertNotIn("2.55", dumped)
         self.assertEqual(file_slug(ctx), "2bhk-1t-1165sqft-type9")
-        self.assertIn("exactly 2 bedrooms, 1 toilets", build_prompt(ctx))
 
 
 class WatermarkTest(unittest.TestCase):
@@ -181,144 +153,8 @@ class WatermarkTest(unittest.TestCase):
         self.assertEqual(compose(src, ["x"], cfg)[1:], (900, 600))
 
 
-class FloorPlanPipelineTest(unittest.TestCase):
-    """The Vertex (Gemini) engine. enrich.config.toml now defaults to the cv engine, so these pin the
-    engine and the settings the vertex flow was built with."""
-
-    def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp())
-        self.cfg = load_config()
-        self.cfg.floorplans.update(engine="vertex", prompt_version="fp-v2", concurrency=1,
-                                   keep_published_prompt_versions=["fp-v1"],
-                                   keep_published_models=["gemini-3-pro-image", "gemini-3.1-flash-image"])
-        self.src = synthetic_plan()
-        self._orig_download = fp_mod.download
-        fp_mod.download = lambda url, retries=3: self.src
-
-    def tearDown(self):
-        fp_mod.download = self._orig_download
-        shutil.rmtree(self.tmp, ignore_errors=True)
-
-    def run_stage(self, vertex, **kw):
-        rec = copy.deepcopy(RECORD)
-        up = FakeUploader()
-        man = Manifest(self.tmp / "enrich_manifest.json")
-        summary = FloorPlanStage(self.cfg, rec, self.tmp, man, vertex=vertex, uploader=up, **kw).run()
-        return rec, summary, up
-
-    def test_good_redraw_is_published_and_cached(self):
-        v = FakeVertex("good")
-        rec, s, up = self.run_stage(v)
-        img = rec["floor_plans"]["plans"][0]["images_2d"][0]
-        self.assertEqual(s["published"], 1, s)
-        self.assertEqual(img["homish"]["status"], "published")
-        self.assertTrue(img["homish"]["url"].startswith("https://storage.googleapis.com/homish-media/projects/4172/floorplans/2bhk-1t-1165sqft-type9_"))
-        self.assertEqual(rec["floor_plans"]["plans"][0]["unit_spec"]["toilets"], 1)
-        self.assertEqual(len(up.objects), 1)
-        self.assertEqual(img["url"], "https://example.invalid/a.jpg")          # source kept for provenance
-        # second run: zero model calls
-        self.assertEqual(v.calls, {"image": 1, "text": 2})                    # spec + vision review
-        self.assertTrue(list((self.tmp / "floorplans_homish" / "raw").glob("*.jpg")))   # raw output kept
-        # second run: zero model calls, and the original is read from the local cache (no download)
-        fp_mod.download = lambda url, retries=3: (_ for _ in ()).throw(AssertionError("downloaded again"))
-        v2 = FakeVertex("good")
-        _, s2, _ = self.run_stage(v2)
-        self.assertEqual(v2.calls, {"image": 0, "text": 0})
-        self.assertEqual(s2["cached"], 1)
-
-    def test_prompt_has_style_reference_and_room_checklist(self):
-        v = FakeVertex("good")
-        self.run_stage(v)
-        self.assertEqual(len(v.references), 2)                                # example original + Homish redraw
-        self.assertIn("EXAMPLE HOMISH REDRAW", v.references[1][0])
-        self.assertIn("ROOM CHECKLIST", v.last_prompt)
-        self.assertIn("BED RM-2  —  11'6\"X14'0\"", v.last_prompt)
-        self.assertIn("exactly 2 bedrooms, 1 toilets", v.last_prompt)
-        self.cfg.floorplans["style_reference"] = False
-        v2 = FakeVertex("good")
-        self.run_stage(v2, force=True)
-        self.assertEqual(v2.references, [])
-        self.assertNotIn("EXAMPLE", v2.last_prompt)
-
-    def test_published_image_from_older_version_and_model_is_kept(self):
-        v = FakeVertex("good")
-        self.run_stage(v)
-        man = Manifest(self.tmp / "enrich_manifest.json")
-        key = next(k for k in man.entries if k.startswith("fp:"))
-        man.entries[key].update(prompt_version="fp-v1", model="gemini-3-pro-image")
-        man.put(key, man.entries[key])
-        v2 = FakeVertex("good")
-        rec, s, _ = self.run_stage(v2)
-        self.assertEqual(v2.calls["image"], 0)
-        self.assertEqual(rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]["model"], "gemini-3-pro-image")
-        # ...but an old needs_review entry is retried with the current pipeline
-        man = Manifest(self.tmp / "enrich_manifest.json")
-        man.entries[key].update(status="needs_review")
-        man.put(key, man.entries[key])
-        v3 = FakeVertex("good")
-        _, s3, _ = self.run_stage(v3)
-        self.assertEqual(v3.calls["image"], 1)
-        self.assertEqual(s3["published"], 1)
-
-    def test_bad_redraw_goes_to_review_never_published(self):
-        v = FakeVertex("blank")
-        rec, s, up = self.run_stage(v)
-        img = rec["floor_plans"]["plans"][0]["images_2d"][0]
-        self.assertEqual(img["homish"]["status"], "needs_review")
-        self.assertIsNone(img["homish"]["url"])
-        self.assertEqual(up.objects, {})
-        self.assertEqual(v.calls["image"], self.cfg.floorplans["max_attempts"])
-        review = list((self.tmp / "review").glob("*/qa.json"))
-        self.assertEqual(len(review), 1)
-        self.assertIn("REJECTED", v.last_prompt)                              # feedback fed into the retry
-
-    def test_source_details_mismatch_caught_before_any_image_call(self):
-        v = FakeVertex("source_mismatch")
-        rec, _, up = self.run_stage(v)
-        h = rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]
-        self.assertEqual(h["status"], "needs_review")
-        self.assertEqual(h["reasons"][0], "source_details_mismatch")
-        self.assertIn("original shows 3 bedrooms", h["reasons"][1])
-        self.assertEqual(v.calls["image"], 0)                                 # nothing paid for
-        self.assertEqual(up.objects, {})
-        self.assertTrue(list((self.tmp / "review").glob("*/qa.json")))
-
-    def test_vision_mismatch_stops_after_one_attempt(self):
-        v = FakeVertex("vision_mismatch")
-        rec, _, _ = self.run_stage(v)
-        h = rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]
-        self.assertEqual(h["reasons"][0], "source_details_mismatch")
-        self.assertEqual(v.calls["image"], 1)
-
-    def test_billing_403_stops_run_without_retries_and_is_not_cached(self):
-        from homish_enrich.gcp import AccessError, with_retries
-
-        class Denied(Exception):
-            __module__ = "google.genai.errors"
-            code = 403
-        tries = []
-
-        def call():
-            tries.append(1)
-            raise Denied("Access requires an eligible paid billing account in a supported region")
-        with self.assertRaises(AccessError) as cm:
-            with_retries(call, "image generation")
-        self.assertEqual(len(tries), 1)                                       # 403 is never retried
-        self.assertIn("Upgrade", str(cm.exception))
-
-        class DeniedVertex(FakeVertex):
-            def edit_image(self, *a, **k):
-                self.calls["image"] += 1
-                raise cm.exception
-        rec, s, up = self.run_stage(DeniedVertex())
-        self.assertIn("billing", s["stopped"])
-        self.assertEqual(rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]["status"], "error")
-        _, s2, _ = self.run_stage(FakeVertex("good"))                         # next run retries it
-        self.assertEqual(s2["published"], 1, s2)
-
-
 class CvFloorPlanStageTest(unittest.TestCase):
-    """[floorplans] engine = "cv": the OpenCV engine inside the real stage (no Vertex client at all)."""
+    """The OpenCV engine inside the real stage: redraws go straight into the bundle, never to a review folder."""
 
     @classmethod
     def setUpClass(cls):
@@ -329,7 +165,7 @@ class CvFloorPlanStageTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.cfg = load_config()
-        self.cfg.floorplans.update(engine="cv", prompt_version="fp-cv4", concurrency=1)
+        self.cfg.floorplans.update(prompt_version="fp-cv4", concurrency=1)
         self.src = self.plan_src
         self._orig_download = fp_mod.download
         fp_mod.download = lambda url, retries=3: self.src
@@ -347,134 +183,87 @@ class CvFloorPlanStageTest(unittest.TestCase):
 
     def run_stage(self, rec=None, **kw):
         rec = rec or self.record()
-        up = FakeUploader()
-        summary = FloorPlanStage(self.cfg, rec, self.tmp, Manifest(self.tmp / "enrich_manifest.json"),
-                                 vertex=None, uploader=up, **kw).run()
-        return rec, summary, up
+        writer = BundleWriter(self.tmp / "bundle")
+        summary = FloorPlanStage(self.cfg, rec, self.tmp / "work", Manifest(self.tmp / "work" / "enrich_manifest.json"),
+                                 writer=writer, **kw).run()
+        return rec, summary, writer
 
-    def test_published_with_svg_and_cached_without_any_model(self):
-        rec, s, up = self.run_stage()
+    def bundle_files(self):
+        root = self.tmp / "bundle"
+        return sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()) if root.exists() else []
+
+    def test_published_into_the_bundle_and_cached(self):
+        rec, s, writer = self.run_stage()
         h = rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]
         self.assertEqual(s["published"], 1, h["reasons"])
-        self.assertEqual(h["model"], "cv-1")
-        self.assertTrue(h["url"].endswith(".png"))
-        self.assertTrue(h["svg_url"].endswith(".svg"))
-        self.assertEqual(sorted(n.rsplit(".", 1)[1] for n in up.objects), ["png", "svg"])
-        svg = up.objects[next(n for n in up.objects if n.endswith(".svg"))]
-        self.assertIn(b"<svg", svg)
-        self.assertIn(b'id="watermark"', svg)                               # same strip + mark as the PNG
-        self.assertIn("Prestige Shantiniketan".encode(), svg)
+        self.assertEqual(h["engine"], "cv-1")
+        self.assertTrue(h["ref"].startswith("bundle:images/floorplans/2bhk-1t-1165sqft-type9_"), h["ref"])
+        self.assertTrue(h["ref"].endswith(".png"))
+        self.assertTrue(writer.exists(h["ref"]))
+        self.assertEqual(self.bundle_files(), [h["ref"][len("bundle:"):]])         # PNG only: no SVG / DXF / original
+        with Image.open(writer.path(h["ref"])) as im:
+            self.assertEqual((im.width, im.height), (h["width"], h["height"]))
         self.assertEqual((h["qa"]["bedrooms"], h["qa"]["toilets"]), (2, 1))
-        # room schedule (area from each written dimension) and the CAD drawing kept locally
         self.assertTrue(any(r["area_source"] == "dimension" and r["area_sqft"] for r in h["rooms"]))
-        self.assertTrue(list((self.tmp / "floorplans_homish" / "dxf").glob("*.dxf")))
-        self.assertTrue(list((self.tmp / "floorplans_homish" / "svg").glob("*.svg")))
-        # rerun: cached, nothing redrawn or uploaded
-        _, s2, up2 = self.run_stage()
-        self.assertEqual((s2["cached"], up2.objects), (1, {}))
+        # bare redraw + CAD drawing stay in work/, not in the bundle
+        self.assertTrue(list((self.tmp / "work" / "floorplans" / "dxf").glob("*.dxf")))
+        self.assertTrue(list((self.tmp / "work" / "floorplans" / "raw").glob("*.png")))
+        self.assertFalse((self.tmp / "work" / "review").exists())
+        self.assertFalse((self.tmp / "review").exists())
+        # rerun: cached, original read from work/raw (no download)
+        fp_mod.download = lambda url, retries=3: (_ for _ in ()).throw(AssertionError("downloaded again"))
+        _, s2, _ = self.run_stage()
+        self.assertEqual(s2["cached"], 1)
 
-    def test_listing_mismatch_goes_to_review_with_editable_scene(self):
-        rec, s, up = self.run_stage(self.record(bedrooms=3))
+    def test_missing_bundle_file_is_redrawn(self):
+        rec, _, writer = self.run_stage()
+        writer.path(rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]["ref"]).unlink()
+        _, s2, _ = self.run_stage()
+        self.assertEqual((s2["cached"], s2["published"]), (0, 1))
+        self.assertEqual(len(self.bundle_files()), 1)
+
+    def test_listing_mismatch_is_bundled_flagged_needs_check(self):
+        rec, s, writer = self.run_stage(self.record(bedrooms=3))
         h = rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]
-        self.assertEqual(h["status"], "needs_review")
+        self.assertEqual((s["needs_check"], h["status"]), (1, "needs_check"))
         self.assertEqual(h["reasons"][0], "source_details_mismatch")
-        self.assertEqual(up.objects, {})
-        review = next((self.tmp / "review").iterdir())
-        for name in ("scene.json", "render.png", "render.svg", "plan.png", "plan.svg", "plan.dxf", "qa.json",
-                     "debug/05_rooms.png", "original.jpg"):
-            self.assertTrue((review / name).exists(), name)
-        # render.* = what would be published (plan + info strip + watermark); plan.* = the bare redraw
-        with Image.open(review / "render.png") as full, Image.open(review / "plan.png") as bare:
-            self.assertGreater(full.height, bare.height)
-        self.assertIn('id="watermark"', (review / "render.svg").read_text(encoding="utf-8"))
+        self.assertTrue(writer.exists(h["ref"]))                                # admin previews it on Homish
+        self.assertFalse((self.tmp / "review").exists())
+        self.assertFalse((self.tmp / "work" / "review").exists())
+        # needs_check is cached too, until --retry-checks
+        _, s2, _ = self.run_stage(self.record(bedrooms=3))
+        self.assertEqual(s2["cached"], 1)
+        _, s3, _ = self.run_stage(self.record(bedrooms=3), retry_checks=True)
+        self.assertEqual(s3["cached"], 0)
 
-    def test_unreadable_plan_goes_to_review_never_published(self):
+    def test_unreadable_plan_never_bundled(self):
         self.src = blank_plan()
-        rec, s, up = self.run_stage()
-        self.assertEqual(rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]["status"], "needs_review")
-        self.assertEqual(up.objects, {})
+        rec, s, _ = self.run_stage()
+        h = rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]
+        self.assertEqual((s["unusable"], h["status"], h["ref"]), (1, "unusable", None))
+        self.assertEqual(self.bundle_files(), [])
 
-    def test_rerender_publishes_a_scene_a_person_fixed(self):
-        rec, s, _ = self.run_stage(self.record(bedrooms=3))           # listing says 3: review
-        self.assertEqual(s["needs_review"], 1)
-        review = next((self.tmp / "review").iterdir())
-        scene = json.loads((review / "scene.json").read_text(encoding="utf-8"))
-        # the reviewer decides the drawing is right and the listing wrong is NOT for the engine to fix;
-        # here they correct the listing instead and sign the scene off
-        scene["reviewed"] = True
-        (review / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
-        rec2 = self.record(bedrooms=2)
-        up = FakeUploader()
-        out = FloorPlanStage(self.cfg, rec2, self.tmp, Manifest(self.tmp / "enrich_manifest.json"),
-                             uploader=up).rerender()
-        h = rec2["floor_plans"]["plans"][0]["images_2d"][0]["homish"]
-        self.assertEqual((out["published"], h["status"]), (1, "published"))
-        self.assertEqual(len(up.objects), 2)                            # png + svg
+    def test_download_error_is_reported_not_raised(self):
+        fp_mod.download = lambda url, retries=3: (_ for _ in ()).throw(RuntimeError("HTTP 404"))
+        rec, s, _ = self.run_stage()
+        self.assertEqual(s["error"], 1)
+        self.assertEqual(rec["floor_plans"]["plans"][0]["images_2d"][0]["homish"]["status"], "error")
 
-    def test_dry_run_reports_zero_model_calls(self):
-        plan = FloorPlanStage(self.cfg, self.record(), self.tmp, Manifest(self.tmp / "m.json")).plan_dry_run()
-        self.assertEqual((plan["engine"], plan["to_generate"]), ("cv", 1))
-        self.assertEqual(set(plan["estimated_calls"].values()), {0})
+    def test_debug_overlays_go_to_work_only(self):
+        self.cfg.cv["debug"] = True
+        self.run_stage(self.record(bedrooms=3))
+        dbg = next((self.tmp / "work" / "debug").iterdir())
+        for name in ("scene.json", "plan.png", "qa.json"):
+            self.assertTrue((dbg / name).exists(), name)
+        self.assertEqual(len(self.bundle_files()), 1)
 
-    def test_cli_runs_cv_floorplans_without_vertex(self):
-        import enrich
-        proj = self.tmp / "proj"
-        proj.mkdir()
-        (proj / "project.json").write_text(json.dumps(self.record()), encoding="utf-8")
-        made = []
-        import homish_enrich.gcp as gcp
-        orig = gcp.VertexClient
-        gcp.VertexClient = lambda *a, **k: made.append(1)               # must never be created
-        try:
-            rc = enrich.main([str(proj / "project.json"), "--only", "floorplans", "--local", "--engine", "cv"])
-        finally:
-            gcp.VertexClient = orig
-        self.assertEqual((rc, made), (0, []))
-        out = json.loads((proj / "project.homish.json").read_text(encoding="utf-8"))
-        self.assertEqual(out["meta"]["enrichment"]["floorplan_engine"], "cv")
-        self.assertNotIn("vertex_calls", out["meta"]["enrichment"])
-        self.assertTrue(list((proj / "homish_media").rglob("*.svg")))
+    def test_dry_run_reports_no_api_calls(self):
+        plan = FloorPlanStage(self.cfg, self.record(), self.tmp, Manifest(self.tmp / "m.json"),
+                              writer=BundleWriter(self.tmp / "bundle")).plan_dry_run()
+        self.assertEqual((plan["engine"], plan["to_generate"]), ("cv-1", 1))
 
 
-class ModelChainTest(unittest.TestCase):
-    """VertexClient falls back through [models] image_models without a real Google client."""
-
-    def client(self, behaviour: dict):
-        import threading
-
-        from homish_enrich.gcp import RateLimiter, VertexClient
-        vc = VertexClient.__new__(VertexClient)
-        vc.cfg, vc.image_models, vc.unavailable = load_config(), list(behaviour), {}
-        vc._lock, vc._image_rl, vc._text_rl = threading.Lock(), RateLimiter(0), RateLimiter(0)
-        vc.calls = {"image": 0, "text": 0, "image_by_model": {}}
-        vc.tried = []
-
-        def fake_edit(model, *a):
-            vc.tried.append(model)
-            outcome = behaviour[model]
-            if isinstance(outcome, Exception):
-                raise outcome
-            return outcome
-        vc._edit_with = fake_edit
-        return vc
-
-    def test_paid_only_model_is_skipped_once_then_fallback_used(self):
-        from homish_enrich.gcp import AccessError
-        vc = self.client({"gemini-3-pro-image": AccessError("needs an eligible paid billing account", 403),
-                          "gemini-2.5-flash-image": b"png"})
-        r1 = vc.edit_image(b"x", "image/png", "p", "4:3")
-        r2 = vc.edit_image(b"x", "image/png", "p", "4:3")
-        self.assertEqual((r1.model, r1.data, r2.model), ("gemini-2.5-flash-image", b"png", "gemini-2.5-flash-image"))
-        self.assertEqual(vc.tried, ["gemini-3-pro-image", "gemini-2.5-flash-image", "gemini-2.5-flash-image"])
-        self.assertIn("gemini-3-pro-image", vc.unavailable)
-
-    def test_no_usable_model_raises_access_error(self):
-        from homish_enrich.gcp import AccessError
-        vc = self.client({"a": AccessError("billing", 403), "b": AccessError("not found", 404)})
-        with self.assertRaises(AccessError) as cm:
-            vc.edit_image(b"x", "image/png", "p", None)
-        self.assertIn("no usable image model", str(cm.exception))
-
+class RateLimiterTest(unittest.TestCase):
     def test_rate_limiter_spaces_calls(self):
         import time
 
@@ -516,15 +305,10 @@ class QaAndConfigTest(unittest.TestCase):
         self.assertEqual(precheck(dict(SPEC, bedrooms=3, readable=False), ctx), [])
         self.assertEqual(precheck(None, ctx), [])
 
-    def test_legacy_single_image_model_config(self):
-        tmp = Path(tempfile.mkdtemp())
-        try:
-            p = tmp / "c.toml"
-            p.write_text('[models]\nimage_model = "gemini-3-pro-image"\n', encoding="utf-8")
-            self.assertEqual(load_config(p).models["image_models"], ["gemini-3-pro-image"])
-            self.assertEqual(load_config().models["image_models"][0], "gemini-3-pro-image")
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+    def test_config_has_no_storage_or_image_models(self):
+        cfg = load_config()
+        self.assertNotIn("bucket", cfg.gcp)
+        self.assertEqual(set(cfg.models), {"text_model"})
 
     def test_style_reference_round_trip(self):
         """tools/make_style_reference.py recovers the clean redraw from a published image."""

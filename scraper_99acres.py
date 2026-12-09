@@ -21,13 +21,17 @@ How it works
    and reads the price-trend table from the DOM. That only works with --show-browser,
    because the page does not hydrate under headless Chrome.
 
-Usage
+Usage (scrape -> floor-plan redraw -> description -> upload bundle, see pipeline.py)
 -----
   python scraper_99acres.py "https://www.99acres.com/prestige-shantiniketan-whitefield-bangalore-east-npxid-r4172"
-  python scraper_99acres.py URL1 URL2 --out output
-  python scraper_99acres.py URL --show-browser                 # visible Chrome
+  python scraper_99acres.py URL1 URL2 URL3 --workers 3          # three projects at once
+  python scraper_99acres.py --urls-file links.txt               # one link per line
+  python scraper_99acres.py URL --no-description                # no Google Cloud call at all
+  python scraper_99acres.py URL --reuse-scrape                  # rebuild the bundle from the last scrape
+  python scraper_99acres.py URL --scrape-only                   # raw record only (work/project.scraped.json)
+  python scraper_99acres.py URL --show-browser                  # visible Chrome
   python scraper_99acres.py URL --chrome-profile "C:/chrome-99acres"  # reuse a logged-in profile
-  python scraper_99acres.py --html web_struct.txt              # offline parse of a saved page
+  python scraper_99acres.py --html web_struct.txt               # offline parse of a saved page
 """
 
 from __future__ import annotations
@@ -1038,17 +1042,36 @@ def slug_from_url(url: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Scrape 99acres project pages into the Homish project schema.")
+    ap = argparse.ArgumentParser(
+        description="Scrape 99acres project pages, redraw the floor plans, rewrite the description and build "
+                    "Homish upload bundles (folder + zip) - several projects at once.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Output per project: output/<key>/bundle/ (upload this folder) and output/final_output/<key>.zip "
+               "(or upload this zip; every project's zip is collected in final_output/). "
+               "Caches live in output/<key>/work/.")
     ap.add_argument("urls", nargs="*", help="99acres project URLs (…-npxid-r1234)")
-    ap.add_argument("--html", type=Path, help="parse a saved page HTML file instead of browsing")
+    ap.add_argument("--urls-file", type=Path, help="text file with one project URL per line (# comments allowed)")
     ap.add_argument("--out", type=Path, default=Path("output"), help="output directory (default: ./output)")
+    ap.add_argument("--config", help="path to enrich.config.toml")
+    ap.add_argument("--workers", type=int, help="projects processed in parallel (default: [pipeline] workers)")
+    ap.add_argument("--no-zip", action="store_true", help="only write the bundle folder, no .zip")
+    ap.add_argument("--no-description", action="store_true",
+                    help="skip the Vertex AI description rewrite (no Google Cloud call at all)")
+    ap.add_argument("--reuse-scrape", action="store_true",
+                    help="reuse work/project.scraped.json from an earlier run instead of opening 99acres again")
+    ap.add_argument("--force", action="store_true", help="redraw every floor plan and rewrite the description again")
+    ap.add_argument("--retry-checks", action="store_true", help="redraw floor plans that were flagged needs_check")
+    ap.add_argument("--debug", action="store_true", help="write floor-plan stage overlays to work/debug/")
+    ap.add_argument("--scrape-only", action="store_true",
+                    help="only scrape: write output/<key>/work/project.scraped.json, no enrichment or bundle")
+    ap.add_argument("--html", type=Path, help="parse a saved page HTML file instead of browsing (offline, scrape only)")
     ap.add_argument("--show-browser", action="store_true", help="run Chrome with a visible window")
-    ap.add_argument("--chrome-profile", help="Chrome user-data-dir to reuse (log in to 99acres there once for registry rows)")
+    ap.add_argument("--chrome-profile", help="Chrome user-data-dir to reuse (log in to 99acres there once for "
+                                             "registry rows); projects are then scraped one at a time")
     ap.add_argument("--max-listing-pages", type=int, default=20, help="max pages (25 listings each) per buy/rent/PG search")
     ap.add_argument("--registry-pages", type=int, default=10,
                     help="registry-transaction pages to fetch + OCR, 10 rows each, newest first (0 = all; default 10)")
-    ap.add_argument("--delay", type=float, default=1.0, help="seconds between paginated API calls / projects")
-    ap.add_argument("--no-raw", action="store_true", help="do not save raw API payloads")
+    ap.add_argument("--delay", type=float, default=1.0, help="seconds between paginated API calls")
     ap.add_argument("--timeout", type=int, default=30)
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
@@ -1056,40 +1079,52 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
-                        format="%(asctime)s %(levelname)-7s %(message)s", datefmt="%H:%M:%S")
-    for noisy in ("selenium", "urllib3"):
+                        format="%(asctime)s %(levelname)-7s %(threadName)-10s %(message)s", datefmt="%H:%M:%S")
+    for noisy in ("selenium", "urllib3", "httpx", "httpcore", "google", "google_genai"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
 
     if args.html:
         record = scrape_saved_html(args.html, args.urls[0] if args.urls else None)
-        target = args.out / slug_from_url(record["meta"]["url"]) / "project.offline.json"
+        target = args.out / slug_from_url(record["meta"]["url"]) / "work" / "project.offline.json"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
         log.info("Wrote %s", target)
         return 0
 
-    if not args.urls:
-        ap.error("give at least one URL or --html FILE")
+    from homish_enrich.config import load_config
+    from pipeline import Options, Pipeline, ProjectPaths, project_key, read_urls
 
-    failures = 0
-    with NinetyNineAcresScraper(headless=not args.show_browser, timeout=args.timeout, chrome_profile=args.chrome_profile,
-                                max_listing_pages=args.max_listing_pages, delay=args.delay,
-                                registry_pages=args.registry_pages) as scraper:
-        for i, url in enumerate(args.urls):
-            if i:
-                time.sleep(args.delay * 3)
-            out_dir = args.out / slug_from_url(url)
+    urls = read_urls(args.urls, args.urls_file)
+    if not urls:
+        ap.error("give at least one URL, --urls-file FILE or --html FILE")
+    cfg = load_config(args.config)
+    pcfg = cfg.get("pipeline", {})
+    opts = Options(out=args.out, workers=args.workers or int(pcfg.get("workers", 2)),
+                   download_workers=int(pcfg.get("download_workers", 4)),
+                   zip=bool(pcfg.get("zip", True)) and not args.no_zip,
+                   description=not args.no_description, reuse_scrape=args.reuse_scrape, force=args.force,
+                   retry_checks=args.retry_checks, debug=args.debug, show_browser=args.show_browser,
+                   chrome_profile=args.chrome_profile, max_listing_pages=args.max_listing_pages,
+                   registry_pages=args.registry_pages, delay=args.delay, timeout=args.timeout)
+    pipe = Pipeline(cfg, opts)
+
+    if args.scrape_only:
+        failures = 0
+        for url in urls:
+            key = project_key(url)
+            if not key:
+                log.error("SKIP %s: not a 99acres project link", url)
+                failures += 1
+                continue
             try:
-                record = scraper.scrape(url, out_dir, save_raw=not args.no_raw)
+                pipe.scrape(url, ProjectPaths(args.out, key))
             except Exception as e:  # noqa: BLE001
                 failures += 1
                 log.error("FAILED %s: %s", url, e)
-                continue
-            target = out_dir / "project.json"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
-            log.info("Wrote %s  (status: %s)", target, record["meta"]["sections_status"])
-    return 1 if failures else 0
+        return 1 if failures else 0
+
+    results = pipe.run(urls)
+    return 0 if all(r["status"] == "ok" for r in results) else 1
 
 
 if __name__ == "__main__":

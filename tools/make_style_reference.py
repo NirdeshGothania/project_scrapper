@@ -72,7 +72,7 @@ def main() -> int:
     else:
         redraw = Image.open(args.raw).convert("RGB")
     if args.original_url:
-        from homish_enrich.floorplans import download
+        from homish_enrich.media import download
         original = download(args.original_url)
     else:
         original = Path(args.original).read_bytes()

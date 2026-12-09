@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+# scraper output: bundles, zips, caches and run reports are build artefacts
+output/*/bundle/
+output/*/work/
+output/*/*.zip
+output/final_output/
+output/runs/
