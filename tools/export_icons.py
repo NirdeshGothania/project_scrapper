@@ -20,6 +20,29 @@ from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 from homish_enrich.cv.icons import DEFAULT_SIZE, ICONS, STYLES, shapes, svg_symbol  # noqa: E402
 
 
+def block_library() -> str:
+    """All icons as DXF blocks, laid out in a grid with one INSERT each and a TEXT caption."""
+    from homish_enrich.cv.icons import META
+    from homish_enrich.cv.scene import Fixture, Scene, TextBlock
+    from homish_enrich.cv.dxf import scene_to_dxf
+    ppf = 12.0                                           # 1 px = 1 inch
+    sc = Scene(width=1000, height=1000, px_per_ft=ppf)
+    col = 0
+    x = y = 0.0
+    rowh = 0.0
+    for name in ICONS:
+        w, d = META[name]["size"]
+        W, D = w * ppf, d * ppf
+        if col == 5:
+            col, x, y, rowh = 0, 0.0, y + rowh + 3 * ppf, 0.0
+        sc.fixtures.append(Fixture(room_id=None, icon=name, cx=x + W / 2, cy=y + D / 2, w=W, d=D, rot=0))
+        sc.texts.append(TextBlock(id=name, label=name, label_box=[x, y + D + 6, x + W, y + D + 16]))
+        x += max(W, 10 * ppf) + 2 * ppf
+        rowh = max(rowh, D + 20)
+        col += 1
+    return scene_to_dxf(sc, textures=False)
+
+
 def main() -> int:
     out = ROOT / "assets" / "floorplan_icons"
     out.mkdir(parents=True, exist_ok=True)
@@ -54,7 +77,14 @@ def main() -> int:
                font=font, fill=(90, 90, 90), anchor="mm")
     sheet = sheet.resize((cols * cell, rows * cell), Image.LANCZOS)
     sheet.save(out / "icons_sheet.png")
-    print(f"wrote {len(ICONS)} icons + icons_sheet.png to {out}")
+    # metadata + a CAD block library (every icon as a DXF BLOCK at its default size, one INSERT each)
+    import json
+    from homish_enrich.cv.icons import META
+    (out / "library.json").write_text(json.dumps(
+        {n: {**META[n], "size_ft": list(META[n]["size"]), "svg": f"{n}.svg"} for n in ICONS}, indent=2,
+        default=list), encoding="utf-8")
+    (out / "homish_icons.dxf").write_text(block_library(), encoding="ascii")
+    print(f"wrote {len(ICONS)} icons, icons_sheet.png, library.json and homish_icons.dxf to {out}")
     return 0
 
 

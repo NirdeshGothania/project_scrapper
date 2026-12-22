@@ -12,13 +12,27 @@ from .scene import Symbol
 
 
 def entrance(mask: np.ndarray, k: float) -> Symbol | None:
+    """The entrance marker: a solid red TRIANGLE. Red-ish furniture, brick or terracotta tiles of other
+    drawing styles pass the colour test too, so the shape decides: the component must fill its minimum
+    enclosing triangle (>= 75 %) and be a compact symbol (not a strip)."""
     n, lbl, st, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
     if n <= 1:
         return None
-    i = 1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))
-    comp = (lbl == i).astype(np.uint8)
-    cnts, _ = cv2.findContours(comp, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-    c = max(cnts, key=cv2.contourArea)
+    best = None
+    for i in range(1, n):
+        x, y, w, h, area = st[i]
+        if area < 12 * k * k or max(w, h) > 3.5 * min(w, h):
+            continue
+        comp = (lbl == i).astype(np.uint8)
+        cnts, _ = cv2.findContours(comp, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        c0 = max(cnts, key=cv2.contourArea)
+        tri_area, _ = cv2.minEnclosingTriangle(c0)
+        fill = cv2.contourArea(c0) / max(1e-6, tri_area)
+        if fill >= 0.75 and (best is None or area > best[0]):
+            best = (area, c0)
+    if best is None:
+        return None
+    c = best[1]
     peri = cv2.arcLength(c, True)
     tri = cv2.approxPolyDP(c, 0.06 * peri, True)
     if len(tri) != 3:

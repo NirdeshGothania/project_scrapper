@@ -1,25 +1,22 @@
 """
-Vertex AI (google-genai) and Cloud Storage clients.
+Vertex AI (google-genai) client. GCP is used for ONE thing: rewriting the project description
+with the text model ([models] text_model). Floor plans are redrawn locally (OpenCV) and every file
+goes into the upload bundle - nothing is stored on Google Cloud.
 
-Auth: Application Default Credentials (`gcloud auth application-default login` on a laptop,
-the attached service account on Cloud Run / a VM). No key files.
-
-Work is split between models:
-  image models  ([models] image_models, tried in order) - redraw the plan
-  text model    ([models] text_model)                   - read the plan spec, QA review, description
-A model the project cannot use (403 paid-account-only, 404 not enabled) is skipped for the rest
-of the run and the next image model is used. Calls are paced by a shared per-minute rate limiter.
+Auth (see load_credentials): the service-account key file of project homish-515119,
+credentials/homish-515119-sa.json ([gcp] credentials_file), created once by the project owner with
+tools/setup_gcp.ps1. Every user then runs the pipeline with that file: nobody runs `gcloud auth login`.
+Without the file it falls back to GOOGLE_APPLICATION_CREDENTIALS / Application Default Credentials.
+Calls are paced by a shared per-minute rate limiter.
 """
 
 from __future__ import annotations
 
-import io
 import json
 import logging
 import random
 import threading
 import time
-from dataclasses import dataclass
 from typing import Any
 
 from .config import Config
@@ -28,13 +25,10 @@ log = logging.getLogger("homish_enrich.gcp")
 
 RETRY_CODES = {408, 429, 500, 502, 503, 504}
 ACCESS_CODES = {401, 403, 404}
-# aspect ratios accepted by Gemini image models
-ASPECT_RATIOS = {"1:1": 1.0, "2:3": 2 / 3, "3:2": 1.5, "3:4": 0.75, "4:3": 4 / 3, "4:5": 0.8,
-                 "5:4": 1.25, "9:16": 9 / 16, "16:9": 16 / 9, "21:9": 21 / 9}
 
 
 class GenerationError(RuntimeError):
-    """The model answered but returned nothing usable (blocked, empty, no image)."""
+    """The model answered but returned nothing usable (blocked or empty)."""
 
 
 class AccessError(RuntimeError):
@@ -43,12 +37,6 @@ class AccessError(RuntimeError):
     def __init__(self, message: str, code: int | None = None):
         super().__init__(message)
         self.code = code
-
-
-@dataclass
-class ImageResult:
-    data: bytes
-    model: str
 
 
 def _code(e: Exception) -> int | None:
@@ -64,12 +52,14 @@ def access_hint(msg: str, code: int | None = None) -> str:
     if "billing" in m:
         return ("Google is refusing Gemini calls for this billing account (Free Trial / unverified accounts get "
                 "this for every model). Console -> Billing -> Overview: click 'Verify account', then 'Free trial "
-                "account' -> Upgrade (PLAN_vertex_enrichment.md §2.2)")
+                "account' -> Upgrade, and make sure a billing account is linked to the project")
     if code == 404 or "not found" in m or "does not have access" in m:
-        return "the model id is wrong or not enabled for this project/location (Model Garden, §2.4)"
+        return "the model id is wrong or not enabled for this project/location ([models] text_model, Model Garden)"
     if "has not been used" in m or "is disabled" in m or "service_disabled" in m:
-        return "the Vertex AI API is not enabled: gcloud services enable aiplatform.googleapis.com (§2.3)"
-    return "the signed-in account lacks permission on the project (§2.1 / §2.7)"
+        return ("the Vertex AI API is not enabled on the project: tools/setup_gcp.ps1 enables it "
+                "(or: gcloud services enable aiplatform.googleapis.com --project homish-515119)")
+    return ("the service account lacks roles/aiplatform.user on the project - re-run tools/setup_gcp.ps1 as "
+            "the project owner (credentials/README.md)")
 
 
 class RateLimiter:
@@ -93,16 +83,10 @@ class RateLimiter:
         return delay
 
 
-def nearest_aspect_ratio(width: int, height: int) -> str:
-    r = width / height
-    return min(ASPECT_RATIOS, key=lambda k: abs(ASPECT_RATIOS[k] - r))
-
-
 def with_retries(fn, what: str, attempts: int = 8):
-    """Retry transient Vertex / GCS errors with exponential backoff + jitter.
+    """Retry transient Vertex errors with exponential backoff + jitter.
 
-    429 (quota) waits longer than 5xx: per-minute quotas for image models on a new project are
-    small, so short waits just burn more requests. 401/403/404 become AccessError (not retried)."""
+    429 (quota) waits longer than 5xx: short waits just burn more requests. 401/403/404 become AccessError (not retried)."""
     for i in range(attempts):
         try:
             return fn()
@@ -120,6 +104,52 @@ def with_retries(fn, what: str, attempts: int = 8):
             time.sleep(wait)
 
 
+SCOPES = ["https://www.googleapis.com/auth/cloud-platform"]
+
+
+class CredentialsError(RuntimeError):
+    """No usable Google Cloud credentials."""
+
+
+def load_credentials(cfg: Config) -> tuple[Any, str]:
+    """(credentials, where they came from).
+
+    1. [gcp] credentials_file (default credentials/homish-515119-sa.json, env HOMISH_GCP_CREDENTIALS_FILE):
+       the project's service-account key - the normal case, no login needed.
+    2. GOOGLE_APPLICATION_CREDENTIALS / Application Default Credentials (Cloud Run, a VM, or a developer
+       who ran `gcloud auth application-default login`)."""
+    project = cfg.gcp["project_id"]
+    key = (cfg.gcp.get("credentials_file") or "").strip()
+    if key:
+        path = cfg.path(key)
+        if path.is_file():
+            from google.oauth2 import service_account
+
+            try:
+                info = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError as e:
+                raise CredentialsError(f"{path} is not a JSON key file: {e}") from e
+            if info.get("type") != "service_account":
+                raise CredentialsError(f"{path} is not a service-account key (type={info.get('type')!r})")
+            if info.get("project_id") and info["project_id"] != project:
+                log.warning("%s belongs to project %r, but [gcp] project_id is %r - Vertex calls are billed to %r "
+                            "and need roles/aiplatform.user there", path.name, info["project_id"], project, project)
+            creds = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
+            return creds, f"service account {info.get('client_email')} ({path})"
+        log.debug("no key file at %s - trying Application Default Credentials", path)
+    import google.auth
+
+    try:
+        creds, _ = google.auth.default(scopes=SCOPES, quota_project_id=project)
+    except Exception as e:  # noqa: BLE001 - google.auth.exceptions.DefaultCredentialsError
+        raise CredentialsError(
+            f"no Google Cloud credentials: put the service-account key at {cfg.path(key or 'credentials/')} "
+            f"(the project owner creates it once with tools/setup_gcp.ps1; see credentials/README.md)") from e
+    who = getattr(creds, "service_account_email", None) or "gcloud user login"
+    missing = f" - key file {cfg.path(key)} NOT FOUND, see credentials/README.md" if key else ""
+    return creds, f"Application Default Credentials ({who}){missing}"
+
+
 class VertexClient:
     """Thin wrapper over google-genai for the calls the pipeline needs. Thread-safe; share one per run."""
 
@@ -127,82 +157,20 @@ class VertexClient:
         from google import genai  # imported lazily so --dry-run works without credentials
 
         self.cfg = cfg
-        self.client = genai.Client(vertexai=True, project=cfg.gcp["project_id"], location=cfg.gcp["location"])
-        self.image_models: list[str] = list(cfg.models["image_models"])
-        self.unavailable: dict[str, str] = {}          # model -> why it was skipped this run
+        self.credentials, self.credentials_source = load_credentials(cfg)
+        log.info("Vertex AI: project %s, %s", cfg.gcp["project_id"], self.credentials_source)
+        self.client = genai.Client(vertexai=True, project=cfg.gcp["project_id"], location=cfg.gcp["location"],
+                                   credentials=self.credentials)
         rl = cfg.get("rate_limits", {})
-        self._image_rl = RateLimiter(rl.get("image_rpm"))
         self._text_rl = RateLimiter(rl.get("text_rpm"))
-        self.calls: dict[str, Any] = {"image": 0, "text": 0, "image_by_model": {}}
+        self.calls: dict[str, Any] = {"text": 0}
         self._lock = threading.Lock()
 
-    def _count(self, kind: str, model: str | None = None):
+    def _count(self, kind: str):
         with self._lock:
             self.calls[kind] += 1
-            if model:
-                self.calls["image_by_model"][model] = self.calls["image_by_model"].get(model, 0) + 1
 
-    def available_image_models(self) -> list[str]:
-        with self._lock:
-            return [m for m in self.image_models if m not in self.unavailable]
-
-    def _mark_unavailable(self, model: str, err: AccessError):
-        with self._lock:
-            if model in self.unavailable:
-                return
-            self.unavailable[model] = str(err).splitlines()[0]
-        rest = self.available_image_models()
-        log.warning("image model %s is not usable on this project (HTTP %s) - %s",
-                    model, err.code, f"switching to {rest[0]}" if rest else "no image model left")
-
-    # ------------------------------------------------------------------ image
-    def edit_image(self, image_bytes: bytes, mime_type: str, prompt: str, aspect_ratio: str | None,
-                   references: list | None = None) -> ImageResult:
-        """Redraw `image_bytes`. `references` = [(label, bytes, mime), ...] shown before the plan."""
-        last: AccessError | None = None
-        for model in self.available_image_models():
-            try:
-                return ImageResult(self._edit_with(model, image_bytes, mime_type, prompt, aspect_ratio, references),
-                                   model)
-            except AccessError as e:
-                self._mark_unavailable(model, e)
-                last = e
-        tried = ", ".join(f"{m} ({why[:80]})" for m, why in self.unavailable.items())
-        raise AccessError(f"no usable image model - tried: {tried}" + (f"\n  -> {str(last).splitlines()[-1].strip()}"
-                                                                       if last else ""),
-                          code=last.code if last else None)
-
-    def _edit_with(self, model, image_bytes, mime_type, prompt, aspect_ratio, references) -> bytes:
-        from google.genai import types
-
-        fp = self.cfg.floorplans
-        kwargs: dict[str, Any] = {"response_modalities": list(fp["response_modalities"]),
-                                  "temperature": fp["temperature"]}
-        if aspect_ratio:
-            kwargs["image_config"] = types.ImageConfig(aspect_ratio=aspect_ratio)
-        config = types.GenerateContentConfig(**kwargs)
-        contents: list[Any] = []
-        for label, data, mime in references or []:
-            contents += [label, types.Part.from_bytes(data=data, mime_type=mime)]
-        contents += ["PLAN TO REDRAW:" if references else "", types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-                     prompt]
-        contents = [c for c in contents if c != ""]
-
-        def call():
-            self._image_rl.wait()
-            self._count("image", model)
-            return self.client.models.generate_content(model=model, contents=contents, config=config)
-
-        resp = with_retries(call, f"image generation ({model})")
-        for cand in resp.candidates or []:
-            for part in (cand.content.parts if cand.content else []) or []:
-                if part.inline_data and part.inline_data.data:
-                    return part.inline_data.data
-        reason = getattr((resp.candidates or [None])[0], "finish_reason", None) if resp.candidates else None
-        feedback = getattr(resp, "prompt_feedback", None)
-        raise GenerationError(f"no image returned (finish_reason={reason}, feedback={feedback}, text={resp.text!r:.200})")
-
-    # ------------------------------------------------------------------ structured text / vision
+    # ------------------------------------------------------------------ structured text
     def generate_json(self, contents: list, schema, system: str | None = None,
                       temperature: float = 0.2) -> dict:
         from google.genai import types
@@ -238,9 +206,3 @@ class VertexClient:
             config=types.GenerateContentConfig(temperature=0)), "ping")
         return (resp.text or "").strip()
 
-
-def image_mime(data: bytes) -> str:
-    from PIL import Image
-
-    fmt = (Image.open(io.BytesIO(data)).format or "PNG").upper()
-    return {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp", "GIF": "image/gif"}.get(fmt, "image/png")

@@ -46,7 +46,7 @@
       },
       {
         "label": "BED ROOM 2",
-        "dimension": "12'0\"X13'0\""
+        "dimension": "12'0\"X13'9\""
       },
       {
         "label": "TOI.",
@@ -74,14 +74,14 @@
     "plan_id": "5a46718182db27140dfd5b88",
     "source_url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/kagytar0.jpg",
     "source_sha256": "00f8a14f284f9bb0b5cba9236644a407304dcadcbb6bd4be7eff39787896aa04",
-    "prompt_version": "fp-cv2",
+    "prompt_version": "fp-cv5",
     "model": "cv-1",
     "engine": "cv",
     "profile": "prestige",
     "mode": "vector",
     "attempts": 1,
-    "seconds": 51.17,
-    "created_at": "2026-11-25T11:29:07+00:00",
+    "seconds": 49.33,
+    "created_at": "2026-11-27T21:50:36+00:00",
     "spec_rooms": 9,
     "qa": {
       "ocr_match": 1.0,
@@ -95,26 +95,31 @@
       "metrics": {
         "stroke_split": 2.25,
         "auto": true,
+        "wall_t90": 6.0,
         "open_kernel": 9,
-        "wall_iou": 0.9934,
-        "wall_iou_raw": 0.9087,
-        "wall_rects": 38,
+        "source_scale": 1.0,
+        "wall_iou": 0.9972,
+        "wall_iou_raw": 0.9261,
+        "wall_rects": 39,
         "wall_tmax": 6.49,
+        "subpixel_edges": 43,
+        "subpixel_moved": 66,
+        "subpixel_mean_shift": 0.329,
         "door_gap_px": [
-          9.6,
-          45.9
+          10.7,
+          51.3
         ],
-        "render_px_per_ft": 11.01,
-        "fixtures": 7,
-        "doors": 10,
-        "doors_detected": 8,
-        "windows": 8,
+        "render_px_per_ft": 10.958,
+        "fixtures": 12,
+        "doors": 8,
+        "doors_detected": 6,
+        "windows": 11,
         "unknown_share": 0.005,
         "text_low_conf": 2,
         "dims_geometry_mismatch": 0,
         "dims_ambiguous": 1,
         "round_trip": 1.0,
-        "wall_chamfer_px": 0.243,
+        "wall_chamfer_px": 0.236,
         "unexplained_ink": 0.0,
         "rooms": 10,
         "rooms_unlabelled": 0
@@ -122,40 +127,45 @@
     },
     "status": "needs_review",
     "reasons": [
-      "text read with low confidence: BED ROOM 2, 12'0\"X13'0\"",
-      "dimension reading is ambiguous: BED ROOM 2 12'0\"X13'0\" (or 12'0\"X13'9\")"
+      "text read with low confidence: BED ROOM 2, 12'0\"X13'9\"",
+      "dimension reading is ambiguous: BED ROOM 2 12'0\"X13'9\" (or 12'0\"X13'0\")"
     ]
   },
   "qa": {
     "pass": false,
     "reasons": [
-      "text read with low confidence: BED ROOM 2, 12'0\"X13'0\"",
-      "dimension reading is ambiguous: BED ROOM 2 12'0\"X13'0\" (or 12'0\"X13'9\")"
+      "text read with low confidence: BED ROOM 2, 12'0\"X13'9\"",
+      "dimension reading is ambiguous: BED ROOM 2 12'0\"X13'9\" (or 12'0\"X13'0\")"
     ],
     "source_mismatch": [],
     "metrics": {
       "stroke_split": 2.25,
       "auto": true,
+      "wall_t90": 6.0,
       "open_kernel": 9,
-      "wall_iou": 0.9934,
-      "wall_iou_raw": 0.9087,
-      "wall_rects": 38,
+      "source_scale": 1.0,
+      "wall_iou": 0.9972,
+      "wall_iou_raw": 0.9261,
+      "wall_rects": 39,
       "wall_tmax": 6.49,
+      "subpixel_edges": 43,
+      "subpixel_moved": 66,
+      "subpixel_mean_shift": 0.329,
       "door_gap_px": [
-        9.6,
-        45.9
+        10.7,
+        51.3
       ],
-      "render_px_per_ft": 11.01,
-      "fixtures": 7,
-      "doors": 10,
-      "doors_detected": 8,
-      "windows": 8,
+      "render_px_per_ft": 10.958,
+      "fixtures": 12,
+      "doors": 8,
+      "doors_detected": 6,
+      "windows": 11,
       "unknown_share": 0.005,
       "text_low_conf": 2,
       "dims_geometry_mismatch": 0,
       "dims_ambiguous": 1,
       "round_trip": 1.0,
-      "wall_chamfer_px": 0.243,
+      "wall_chamfer_px": 0.236,
       "unexplained_ink": 0.0,
       "rooms": 10,
       "rooms_unlabelled": 0

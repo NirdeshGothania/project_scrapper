@@ -35,19 +35,22 @@ DEFAULT_PROFILE: dict[str, Any] = {
         "background_L_min": 93, "background_chroma_max": 8,
         "fringe_px": 1.25,                 # JPEG colour fringe around dark walls, ignored for colour layers
     },
-    "normalise": {"denoise_h": 4, "deskew_max_deg": 8.0, "deskew_min_deg": 0.3},
+    "normalise": {"denoise_h": 4, "deskew_max_deg": 8.0, "deskew_min_deg": 0.3,
+                  "deblock": True},                 # JPEG block-grid smoothing (S0)
     "walls": {
         "min_stroke_px": 2.25,             # opening size: strokes thinner than this are text/lines, not walls
         "auto_stroke": True,               # pick the split from the stroke-width histogram (Otsu)
         "min_wall_area_px": 12.0,
         "snap_px": 1.5,
         "normalise_thickness": True,       # same thickness per class (outer / inner / thin)
+        "subpixel": True,                  # wall edges from anti-aliased coverage (S3)
     },
     "openings": {
         "door_min_px": 0.0, "door_max_px": 0.0,   # 0 = derive from wall thickness
         "door_min_x_wall": 2.5, "door_max_x_wall": 12.0,   # 4.5" inner wall -> 0.9 ft .. 4.5 ft
         "window_min_aspect": 2.5, "window_min_area_px": 6.0,
         "arc_min_coverage": 0.55,
+        "window_max_x_door": 2.5,          # gaps up to 2.5 x door width are checked for glazing lines
     },
     "rooms": {"min_room_area_px": 150.0, "shaft_max_area_px": 900.0, "thin_line_len_px": 18.0},
     "text": {

@@ -15,6 +15,24 @@ from typing import Any
 SCENE_VERSION = 1
 
 
+def _plain(o):
+    """json default: NumPy scalars / arrays (from OpenCV results) as plain Python values."""
+    if hasattr(o, "item") and getattr(o, "ndim", 0) == 0:
+        return o.item()
+    if hasattr(o, "tolist"):
+        return o.tolist()
+    raise TypeError(f"Object of type {type(o).__name__} is not JSON serializable")
+
+
+def _dim_feet(text: str | None) -> tuple[float | None, float | None]:
+    """12'0"X14'0" -> (12.0, 14.0); 5'0" WIDE -> (5.0, None)."""
+    import re
+    if not text:
+        return None, None
+    vals = [int(f) + int(i) / 12 for f, i in re.findall(r"(\d+)'(\d+)\"", text)]
+    return (vals[0] if vals else None), (vals[1] if len(vals) > 1 else None)
+
+
 @dataclass
 class Wall:
     x0: float
@@ -157,12 +175,39 @@ class Scene:
                 "text_to_remove": list(self.removed_text),
                 "readable": bool(rooms) and not unread}
 
+    def room_schedule(self) -> list[dict[str, Any]]:
+        """Rooms with their area (a CAD "room schedule"): from the written dimension when the room has
+        one ("dimension": 12'0"X14'0" -> 168 sq.ft), else measured on the drawing at the plan scale
+        ("drawing", rounded). Balconies and utilities count separately from the carpet area."""
+        from .render import room_kinds
+        kinds = room_kinds(self)
+        ppf = float(self.px_per_ft or self.metrics.get("render_px_per_ft") or 0.0)
+        out = []
+        for r in self.rooms:
+            if r.kind in ("closet", "shaft", "drop", "passage") or not r.text_ids:
+                continue
+            blocks = [self.text(t) for t in r.text_ids if self.text(t)]
+            labels = [b.label for b in blocks if b and b.label]
+            dims = [b.dim for b in blocks if b and b.dim]
+            area, source = None, None
+            if len(blocks) == 1 and dims:
+                a, b_ = _dim_feet(dims[0])
+                if a and b_:
+                    area, source = round(a * b_, 1), "dimension"
+            if area is None and ppf > 0 and len(r.polygon) >= 3:
+                from .scale import poly_area
+                area, source = round(poly_area(r.polygon) / (ppf * ppf)), "drawing"
+            out.append({"room_id": r.id, "labels": labels, "dimensions": dims, "type": kinds.get(r.id),
+                        "area_sqft": area, "area_source": source,
+                        "carpet": kinds.get(r.id) not in ("balcony", "utility")})
+        return out
+
     # ------------------------------------------------------------------ json
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
     def to_json(self) -> str:
-        return json.dumps(self.to_dict(), indent=1, ensure_ascii=False)
+        return json.dumps(self.to_dict(), indent=1, ensure_ascii=False, default=_plain)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Scene":

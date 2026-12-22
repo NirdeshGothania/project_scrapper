@@ -29,12 +29,12 @@
         "dimension": ""
       },
       {
-        "label": "BALCONY",
-        "dimension": "5'0\" WD."
-      },
-      {
         "label": "TOILET",
         "dimension": ""
+      },
+      {
+        "label": "BALCONY",
+        "dimension": "5'0\" WD."
       },
       {
         "label": "BALCONY",
@@ -92,7 +92,7 @@
       "2,215SQFT",
       "SALEABLEAREA",
       "TypicalFloorTypeF2",
-      "WithStudy"
+      "With Study"
     ],
     "readable": false
   },
@@ -100,14 +100,14 @@
     "plan_id": "5a4671fb82db27140dfe3bc7",
     "source_url": "https://newprojects.99acres.com/projects/prestige/prestige_shantiniketan/maps/b6y03ell.jpg",
     "source_sha256": "bbb6fdb9f7d76b2bd901682ac32b088bb3b45604675bd9a478a26bc10e2092fc",
-    "prompt_version": "fp-cv2",
+    "prompt_version": "fp-cv5",
     "model": "cv-1",
     "engine": "cv",
     "profile": "prestige",
     "mode": "vector",
     "attempts": 1,
-    "seconds": 54.99,
-    "created_at": "2026-11-25T11:31:41+00:00",
+    "seconds": 45.87,
+    "created_at": "2026-11-27T21:52:46+00:00",
     "spec_rooms": 15,
     "qa": {
       "ocr_match": 1.0,
@@ -123,28 +123,33 @@
       "metrics": {
         "stroke_split": 2.25,
         "auto": true,
+        "wall_t90": 6.0,
         "open_kernel": 9,
-        "wall_iou": 0.9851,
-        "wall_iou_raw": 0.854,
+        "source_scale": 1.0,
+        "wall_iou": 0.9907,
+        "wall_iou_raw": 0.8855,
         "wall_rects": 65,
         "wall_tmax": 6.0,
+        "subpixel_edges": 73,
+        "subpixel_moved": 113,
+        "subpixel_mean_shift": 0.305,
         "door_gap_px": [
-          7.5,
-          36.1
+          9.4,
+          44.9
         ],
-        "render_px_per_ft": 9.354,
-        "fixtures": 13,
-        "doors": 24,
-        "doors_detected": 13,
-        "windows": 13,
-        "unknown_share": 0.0073,
+        "render_px_per_ft": 9.346,
+        "fixtures": 19,
+        "doors": 18,
+        "doors_detected": 9,
+        "windows": 22,
+        "unknown_share": 0.0072,
         "text_low_conf": 1,
         "dims_geometry_mismatch": 0,
         "dims_ambiguous": 0,
         "round_trip": 1.0,
-        "wall_chamfer_px": 0.34,
-        "unexplained_ink": 0.005,
-        "rooms": 25,
+        "wall_chamfer_px": 0.284,
+        "unexplained_ink": 0.0012,
+        "rooms": 27,
         "rooms_unlabelled": 2
       }
     },
@@ -152,7 +157,7 @@
     "reasons": [
       "text read with low confidence: 5'0\" WD.",
       "2 room(s) without a readable label",
-      "12 text item(s) could not be read"
+      "11 text item(s) could not be read"
     ]
   },
   "qa": {
@@ -160,34 +165,39 @@
     "reasons": [
       "text read with low confidence: 5'0\" WD.",
       "2 room(s) without a readable label",
-      "12 text item(s) could not be read"
+      "11 text item(s) could not be read"
     ],
     "source_mismatch": [],
     "metrics": {
       "stroke_split": 2.25,
       "auto": true,
+      "wall_t90": 6.0,
       "open_kernel": 9,
-      "wall_iou": 0.9851,
-      "wall_iou_raw": 0.854,
+      "source_scale": 1.0,
+      "wall_iou": 0.9907,
+      "wall_iou_raw": 0.8855,
       "wall_rects": 65,
       "wall_tmax": 6.0,
+      "subpixel_edges": 73,
+      "subpixel_moved": 113,
+      "subpixel_mean_shift": 0.305,
       "door_gap_px": [
-        7.5,
-        36.1
+        9.4,
+        44.9
       ],
-      "render_px_per_ft": 9.354,
-      "fixtures": 13,
-      "doors": 24,
-      "doors_detected": 13,
-      "windows": 13,
-      "unknown_share": 0.0073,
+      "render_px_per_ft": 9.346,
+      "fixtures": 19,
+      "doors": 18,
+      "doors_detected": 9,
+      "windows": 22,
+      "unknown_share": 0.0072,
       "text_low_conf": 1,
       "dims_geometry_mismatch": 0,
       "dims_ambiguous": 0,
       "round_trip": 1.0,
-      "wall_chamfer_px": 0.34,
-      "unexplained_ink": 0.005,
-      "rooms": 25,
+      "wall_chamfer_px": 0.284,
+      "unexplained_ink": 0.0012,
+      "rooms": 27,
       "rooms_unlabelled": 2
     },
     "bedrooms": 3,

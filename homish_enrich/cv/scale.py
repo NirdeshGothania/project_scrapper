@@ -65,19 +65,61 @@ def estimate(d: Dim, w: float, h: float) -> float | None:
     return (w / b + h / a) / 2
 
 
-def solve(samples: list[tuple[Dim, float, float]], tol: float = 0.12) -> tuple[float | None, list[int]]:
-    """samples: (dimension, room width px, room height px). Returns (px_per_ft, inlier indices)."""
+# the largest side a room of each kind plausibly has (feet) - a "56'3"" toilet is an OCR misread of 5'6"
+_WET_WORDS = ("TOI", "BATH", "WC", "POWDER", "UTILITY", "WASH", "FOYER", "DUCT", "PASSAGE", "STORE")
+
+
+def plausible_dim(d: Dim, label: str | None) -> bool:
+    """A room dimension a real apartment room can have: 2.5-40 ft a side, wet / small rooms <= 14 ft."""
+    a, b = d.feet()
+    if b is None or a is None:
+        return False
+    lo, hi = min(a, b), max(a, b)
+    if lo < 2.5 or hi > 40:
+        return False
+    if label and any(w in label.upper() for w in _WET_WORDS) and hi > 14:
+        return False
+    return True
+
+
+def plan_bounds(long_side_px: float) -> tuple[float, float]:
+    """px/ft range for a drawn apartment: its long side is 18-110 ft."""
+    return long_side_px / 110.0, long_side_px / 18.0
+
+
+# share of the listed area that the drawn rooms' floor covers: carpet ~ room floors; built-up adds walls;
+# super built-up adds common-area loading (~30 % in Bangalore projects)
+_AREA_SHARE = {"carpet": 1.0, "built-up": 0.85, "builtup": 0.85, "plot": 0.9, "super built-up": 0.70,
+               "super builtup": 0.70, "saleable": 0.70}
+
+
+def from_area(room_px: float, area_sqft: float | None, area_type: str | None) -> float | None:
+    """px/ft from the listing's area: the drawn room floors (px^2) against the expected floor (sq ft)."""
+    if not area_sqft or area_sqft <= 0 or room_px <= 0:
+        return None
+    kind = (area_type or "").lower().replace(" area", "").strip()
+    share = _AREA_SHARE.get(kind, 0.75)
+    return math.sqrt(room_px / (area_sqft * share))
+
+
+def solve(samples: list[tuple[Dim, float, float]], tol: float = 0.12,
+          bounds: tuple[float, float] | None = None) -> tuple[float | None, list[int]]:
+    """samples: (dimension, room width px, room height px). Returns (px_per_ft, inlier indices).
+    bounds: the plausible px/ft range (estimates outside it are misreads); ties between equally large
+    inlier sets go to the tighter one."""
     est = [(i, estimate(d, w, h)) for i, (d, w, h) in enumerate(samples)]
-    est = [(i, e) for i, e in est if e and e > 0]
+    est = [(i, e) for i, e in est if e and e > 0 and (bounds is None or bounds[0] <= e <= bounds[1])]
     if not est:
         return None, []
     vals = np.array([e for _, e in est])
-    best_s, best_in = None, []
+    best_s, best_in, best_spread = None, [], math.inf
     for _, cand in est:                                  # RANSAC over every single-sample hypothesis
         inl = [i for i, e in est if abs(e / cand - 1) <= tol]
-        if len(inl) > len(best_in):
-            best_in = inl
-            best_s = float(np.median([e for i, e in est if i in inl]))
+        vs = [e for i, e in est if i in inl]
+        spread = float(np.std(np.log(vs))) if len(vs) > 1 else 1.0
+        if len(inl) > len(best_in) or (len(inl) == len(best_in) and spread < best_spread):
+            best_in, best_spread = inl, spread
+            best_s = float(np.median(vs))
     if best_s is None:
         best_s = float(np.median(vals))
     return best_s, best_in

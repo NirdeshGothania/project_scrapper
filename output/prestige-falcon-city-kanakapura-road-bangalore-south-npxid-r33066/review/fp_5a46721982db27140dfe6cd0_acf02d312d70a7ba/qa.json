@@ -1,0 +1,189 @@
+{
+  "plan_context": {
+    "plan_id": "5a46721982db27140dfe6cd0",
+    "project": "Prestige Falcon City",
+    "locality": "Kanakapura Road, Bangalore",
+    "config": "2 BHK Apartment",
+    "property_type": "Apartment",
+    "bedrooms": 2,
+    "unit_kind": "BHK",
+    "toilets": 2,
+    "extras": [
+      "Study"
+    ],
+    "variant": "9",
+    "area_sqft": 957.0,
+    "area_label": "957 sq.ft.",
+    "area_secondary_label": "88.91 sq.m",
+    "area_type": "Carpet Area",
+    "construction_status": null,
+    "label": "2 BHK + Study · 2 Toilets",
+    "warnings": [
+      "area in image name (1379.0) != plan area_sqft (957.0)"
+    ]
+  },
+  "spec": {
+    "rooms": [
+      {
+        "label": "FOYER",
+        "dimension": "4'6\"X5'0\""
+      },
+      {
+        "label": "TOILET",
+        "dimension": "6'3\"X39'3\""
+      },
+      {
+        "label": "TOILET",
+        "dimension": "8'3\"X5'9\""
+      },
+      {
+        "label": "KITCHEN",
+        "dimension": "7'6\"X12'3\""
+      },
+      {
+        "label": "BALCONY",
+        "dimension": ""
+      },
+      {
+        "label": "BED ROOM",
+        "dimension": "1'9\"X2'0\""
+      },
+      {
+        "label": "",
+        "dimension": "19'0\"X18'0\""
+      },
+      {
+        "label": "",
+        "dimension": "14'0\"X12'0\""
+      },
+      {
+        "label": "",
+        "dimension": "8'6\"X9'6\""
+      }
+    ],
+    "bedrooms": 1,
+    "toilets": 2,
+    "extras": [],
+    "has_entrance_marker": false,
+    "has_north_arrow": false,
+    "text_to_remove": [
+      "MBED RCOM"
+    ],
+    "readable": false
+  },
+  "entry": {
+    "plan_id": "5a46721982db27140dfe6cd0",
+    "source_url": "https://newprojects.99acres.com/projects/prestige_group/prestige_falcon_city/maps/5jqo6ba4.jpg",
+    "source_sha256": "acf02d312d70a7ba52a540f5be119aeeb0338c858d88875e9e30cd8adef52d6a",
+    "prompt_version": "fp-cv5",
+    "model": "cv-1",
+    "engine": "cv",
+    "profile": "prestige",
+    "mode": "vector",
+    "attempts": 1,
+    "seconds": 50.08,
+    "created_at": "2026-11-27T21:42:19+00:00",
+    "spec_rooms": 9,
+    "qa": {
+      "ocr_match": 1.0,
+      "dims_reference": "geometry",
+      "text": "fail",
+      "vision": null,
+      "plan_details": "pass",
+      "bedrooms": 1,
+      "toilets": 2,
+      "extras_found": [],
+      "metrics": {
+        "stroke_split": 3.47,
+        "auto": true,
+        "wall_t90": 10.5,
+        "open_kernel": 15,
+        "source_scale": 1.852,
+        "wall_iou": 0.9914,
+        "wall_iou_raw": 0.9308,
+        "wall_rects": 37,
+        "wall_tmax": 11.5,
+        "subpixel_edges": 48,
+        "subpixel_moved": 68,
+        "subpixel_mean_shift": 0.352,
+        "door_gap_px": [
+          23.9,
+          114.7
+        ],
+        "render_px_per_ft": 16.821,
+        "fixtures": 17,
+        "doors": 8,
+        "doors_detected": 2,
+        "windows": 11,
+        "unknown_share": 0.0094,
+        "text_low_conf": 1,
+        "dims_geometry_mismatch": 2,
+        "dims_ambiguous": 1,
+        "round_trip": 1.0,
+        "wall_chamfer_px": 0.36,
+        "unexplained_ink": 0.0002,
+        "rooms": 12,
+        "rooms_unlabelled": 3
+      }
+    },
+    "status": "needs_review",
+    "reasons": [
+      "text read with low confidence: 6'3\"X39'3\"",
+      "dimension disagrees with the drawn room: TOILET 6'3\"X39'3\", BED ROOM 1'9\"X2'0\"",
+      "dimension reading is ambiguous: TOILET 6'3\"X39'3\" (or 6'3\"X59'3\")",
+      "3 room(s) without a readable label",
+      "3 text item(s) could not be read",
+      "redraw reads 1 bedrooms, listing says 2",
+      "extra room not found on the plan: Study"
+    ]
+  },
+  "qa": {
+    "pass": false,
+    "reasons": [
+      "text read with low confidence: 6'3\"X39'3\"",
+      "dimension disagrees with the drawn room: TOILET 6'3\"X39'3\", BED ROOM 1'9\"X2'0\"",
+      "dimension reading is ambiguous: TOILET 6'3\"X39'3\" (or 6'3\"X59'3\")",
+      "3 room(s) without a readable label",
+      "3 text item(s) could not be read",
+      "redraw reads 1 bedrooms, listing says 2",
+      "extra room not found on the plan: Study"
+    ],
+    "source_mismatch": [],
+    "metrics": {
+      "stroke_split": 3.47,
+      "auto": true,
+      "wall_t90": 10.5,
+      "open_kernel": 15,
+      "source_scale": 1.852,
+      "wall_iou": 0.9914,
+      "wall_iou_raw": 0.9308,
+      "wall_rects": 37,
+      "wall_tmax": 11.5,
+      "subpixel_edges": 48,
+      "subpixel_moved": 68,
+      "subpixel_mean_shift": 0.352,
+      "door_gap_px": [
+        23.9,
+        114.7
+      ],
+      "render_px_per_ft": 16.821,
+      "fixtures": 17,
+      "doors": 8,
+      "doors_detected": 2,
+      "windows": 11,
+      "unknown_share": 0.0094,
+      "text_low_conf": 1,
+      "dims_geometry_mismatch": 2,
+      "dims_ambiguous": 1,
+      "round_trip": 1.0,
+      "wall_chamfer_px": 0.36,
+      "unexplained_ink": 0.0002,
+      "rooms": 12,
+      "rooms_unlabelled": 3
+    },
+    "bedrooms": 1,
+    "toilets": 2,
+    "extras_found": []
+  },
+  "how_to_fix": "Correct labels/dimensions in scene.json (or set \"verified\": true on a text item), set \"reviewed\": true at the top, then run: python enrich.py <project.json> --rerender"
+}

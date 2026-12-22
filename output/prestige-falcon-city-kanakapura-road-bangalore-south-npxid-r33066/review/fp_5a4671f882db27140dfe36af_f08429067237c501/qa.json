@@ -1,0 +1,185 @@
+{
+  "plan_context": {
+    "plan_id": "5a4671f882db27140dfe36af",
+    "project": "Prestige Falcon City",
+    "locality": "Kanakapura Road, Bangalore",
+    "config": "2 BHK Apartment",
+    "property_type": "Apartment",
+    "bedrooms": 2,
+    "unit_kind": "BHK",
+    "toilets": null,
+    "extras": [],
+    "variant": "23",
+    "area_sqft": 859.0,
+    "area_label": "859 sq.ft.",
+    "area_secondary_label": "79.8 sq.m",
+    "area_type": "Carpet Area",
+    "construction_status": null,
+    "label": "2 BHK",
+    "warnings": [
+      "area in image name (1274.0) != plan area_sqft (859.0)"
+    ]
+  },
+  "spec": {
+    "rooms": [
+      {
+        "label": "FOYER",
+        "dimension": "7'9\"X4'10\""
+      },
+      {
+        "label": "M BEDROOM",
+        "dimension": "14'0\"X12'0\""
+      },
+      {
+        "label": "TOILET",
+        "dimension": "5'6\"X8'0\""
+      },
+      {
+        "label": "TOILET",
+        "dimension": "9'3\"X6'0\""
+      },
+      {
+        "label": "KITCHEN",
+        "dimension": "10'0\"X8'0\""
+      },
+      {
+        "label": "DUCT",
+        "dimension": ""
+      },
+      {
+        "label": "BEDROOM",
+        "dimension": "11'0\"X13'4\""
+      },
+      {
+        "label": "",
+        "dimension": "16'7\"X19'6\""
+      },
+      {
+        "label": "",
+        "dimension": "8'0\"X11'0\""
+      },
+      {
+        "label": "",
+        "dimension": "7'5\"X5'2\""
+      }
+    ],
+    "bedrooms": 2,
+    "toilets": 2,
+    "extras": [],
+    "has_entrance_marker": false,
+    "has_north_arrow": false,
+    "text_to_remove": [],
+    "readable": false
+  },
+  "entry": {
+    "plan_id": "5a4671f882db27140dfe36af",
+    "source_url": "https://newprojects.99acres.com/projects/prestige_group/prestige_falcon_city/maps/1wkssye5.jpg",
+    "source_sha256": "f08429067237c5013347d393d52f4f81572dc7d912901d138cc9cccd918b0dd0",
+    "prompt_version": "fp-cv5",
+    "model": "cv-1",
+    "engine": "cv",
+    "profile": "prestige",
+    "mode": "vector",
+    "attempts": 1,
+    "seconds": 52.32,
+    "created_at": "2026-11-27T21:41:30+00:00",
+    "spec_rooms": 10,
+    "qa": {
+      "ocr_match": 1.0,
+      "dims_reference": "geometry",
+      "text": "fail",
+      "vision": null,
+      "plan_details": "pass",
+      "bedrooms": 2,
+      "toilets": 2,
+      "extras_found": [],
+      "metrics": {
+        "stroke_split": 3.63,
+        "auto": true,
+        "wall_t90": 11.0,
+        "open_kernel": 15,
+        "source_scale": 2.473,
+        "wall_iou": 0.9899,
+        "wall_iou_raw": 0.9284,
+        "wall_rects": 39,
+        "wall_tmax": 11.6,
+        "subpixel_edges": 45,
+        "subpixel_moved": 59,
+        "subpixel_mean_shift": 0.444,
+        "door_gap_px": [
+          26.5,
+          127.4
+        ],
+        "render_px_per_ft": 18.047,
+        "fixtures": 14,
+        "doors": 16,
+        "doors_detected": 3,
+        "windows": 4,
+        "unknown_share": 0.0138,
+        "text_low_conf": 4,
+        "dims_geometry_mismatch": 0,
+        "dims_ambiguous": 1,
+        "round_trip": 1.0,
+        "wall_chamfer_px": 0.323,
+        "unexplained_ink": 0.0421,
+        "rooms": 20,
+        "rooms_unlabelled": 1
+      }
+    },
+    "status": "needs_review",
+    "reasons": [
+      "text read with low confidence: 7'9\"X4'10\", 14'0\"X12'0\", 11'0\"X13'4\", 16'7\"X19'6\"",
+      "dimension reading is ambiguous: ? 16'7\"X19'6\" (or 16'7\"X9'6\", 16'0\"X9'6\")",
+      "4.2% of the drawing's ink is not explained by the redraw",
+      "1 room(s) without a readable label",
+      "2 text item(s) could not be read"
+    ]
+  },
+  "qa": {
+    "pass": false,
+    "reasons": [
+      "text read with low confidence: 7'9\"X4'10\", 14'0\"X12'0\", 11'0\"X13'4\", 16'7\"X19'6\"",
+      "dimension reading is ambiguous: ? 16'7\"X19'6\" (or 16'7\"X9'6\", 16'0\"X9'6\")",
+      "4.2% of the drawing's ink is not explained by the redraw",
+      "1 room(s) without a readable label",
+      "2 text item(s) could not be read"
+    ],
+    "source_mismatch": [],
+    "metrics": {
+      "stroke_split": 3.63,
+      "auto": true,
+      "wall_t90": 11.0,
+      "open_kernel": 15,
+      "source_scale": 2.473,
+      "wall_iou": 0.9899,
+      "wall_iou_raw": 0.9284,
+      "wall_rects": 39,
+      "wall_tmax": 11.6,
+      "subpixel_edges": 45,
+      "subpixel_moved": 59,
+      "subpixel_mean_shift": 0.444,
+      "door_gap_px": [
+        26.5,
+        127.4
+      ],
+      "render_px_per_ft": 18.047,
+      "fixtures": 14,
+      "doors": 16,
+      "doors_detected": 3,
+      "windows": 4,
+      "unknown_share": 0.0138,
+      "text_low_conf": 4,
+      "dims_geometry_mismatch": 0,
+      "dims_ambiguous": 1,
+      "round_trip": 1.0,
+      "wall_chamfer_px": 0.323,
+      "unexplained_ink": 0.0421,
+      "rooms": 20,
+      "rooms_unlabelled": 1
+    },
+    "bedrooms": 2,
+    "toilets": 2,
+    "extras_found": []
+  },
+  "how_to_fix": "Correct labels/dimensions in scene.json (or set \"verified\": true on a text item), set \"reviewed\": true at the top, then run: python enrich.py <project.json> --rerender"
+}

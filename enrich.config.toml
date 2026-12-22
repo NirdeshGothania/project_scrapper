@@ -1,67 +1,49 @@
-# Homish enrichment settings (no secrets here - auth uses Application Default Credentials).
-# Every value can be overridden with an env var: HOMISH_<SECTION>_<KEY>, e.g. HOMISH_GCP_BUCKET=homish-media-515119
+# Homish scraper + enrichment settings. No secrets here: the Google Cloud key is the file named by
+# [gcp] credentials_file (git-ignored, see credentials/README.md).
+# Every value can be overridden with an env var: HOMISH_<SECTION>_<KEY>, e.g. HOMISH_PIPELINE_WORKERS=4
+
+[pipeline]
+workers          = 2        # projects scraped + enriched in parallel (one headless Chrome each)
+download_workers = 4        # gallery / logo / brochure downloads in parallel, per project
+zip              = true     # also write output/final_output/<project>.zip (all projects' zips in one folder)
 
 [gcp]
-project_id      = "homish-515119"
-location        = "global"                 # Vertex endpoint for Gemini models
-bucket          = "homish-media"           # if the name is taken, use e.g. "homish-media-515119"
-public_base_url = "https://storage.googleapis.com/homish-media"   # later: https://media.homish.in
-object_prefix   = "projects"
+# Google Cloud is used for ONE thing: rewriting the project description with Vertex AI (Gemini).
+# Floor plans are redrawn locally (OpenCV) and every image / document goes into the upload bundle;
+# Homish uploads them to ImageKit. Nothing is stored on Google Cloud.
+project_id       = "homish-515119"            # project "Homish", number 586298363463
+project_number   = "586298363463"
+location         = "global"                  # Vertex endpoint for Gemini models
+owner_account    = "contact@homish.in"   # owns the project; runs tools/setup_gcp.ps1 once
+service_account  = "homish-pipeline@homish-515119.iam.gserviceaccount.com"
+# Every user authenticates with this key file - nobody runs `gcloud auth login`.
+# Relative to the repo root; override per machine with env HOMISH_GCP_CREDENTIALS_FILE.
+credentials_file = "credentials/homish-515119-sa.json"
 
 [models]
-# Image models, best first. A model the project can't use (403 / 404) is skipped for the rest of the
-# run and the next one is used; the run stops only when none is left.
-#   gemini-3-pro-image     - made the approved 1,359 sq.ft plan; most faithful with small dimension text
-#   gemini-3.1-flash-image - cheaper, good text
-#   gemini-2.5-flash-image - cheapest, weakest on tiny text (the room checklist + style reference help it)
-# Free Trial billing accounts (tested 23 Nov 2026): Google refuses Gemini calls with
-# "403 ... eligible paid billing account" - a few calls get through, then every model (image AND
-# text) is refused. The account must be verified and upgraded (PLAN_vertex_enrichment.md §2.2, §13).
-image_models = ["gemini-3-pro-image", "gemini-3.1-flash-image", "gemini-2.5-flash-image"]
-text_model   = "gemini-3.8-flash"          # reads the plan spec, QA reviewer, description
+text_model = "gemini-3.8-flash"       # description rewrite
 
 [rate_limits]
-# Requests per minute, shared by all threads and projects in one run. Keeps us under the quota
-# instead of hitting 429s. Raise after a quota increase (Console -> IAM & Admin -> Quotas).
-image_rpm = 10
-text_rpm  = 60
+# Requests per minute, shared by all threads and projects in one run.
+text_rpm = 60
 
 [floorplans]
-# "cv"     - deterministic OpenCV redraw, no generative AI, no API calls (PLAN_cv_floorplan_redraw.md)
-# "vertex" - Gemini image models (PLAN_vertex_enrichment.md); needs a paid GCP billing account
-engine              = "cv"
-prompt_version      = "fp-cv2"     # bump to regenerate everything in a new style (fp-cv2: icon library, railings; vertex engine: "fp-v2")
-max_attempts        = 3
-concurrency         = 3            # plans processed in parallel; the rate limiter keeps calls under quota
-max_long_edge       = 2048
-min_long_edge       = 1200         # small model outputs are upscaled so the info strip text stays crisp
-temperature         = 0.2
-response_modalities = ["IMAGE"]    # some image models need ["TEXT", "IMAGE"]
+# Deterministic OpenCV redraw (PLAN_cv_floorplan_redraw.md): no generative AI, no API calls.
+prompt_version  = "fp-cv5"     # bump to redraw everything in a new style
+concurrency     = 3            # plans processed in parallel per project
+max_long_edge   = 2048
+min_long_edge   = 1200         # small redraws are upscaled so the info strip text stays crisp
+ocr_upscale     = 2.0
+cache_sources   = true         # keep downloaded originals in output/<project>/work/raw/floorplan_src/
 
-# Style: every request includes one worked example (99acres original -> approved Homish redraw).
-# Built with tools/make_style_reference.py from the 1,359 sq.ft Type C1 plan.
-style_reference     = true
-style_reference_dir = "assets/floorplan_style"
-
-extract_spec  = true               # text model lists every room + dimension of the original first (cached)
-ocr_upscale   = 2.0                # upscale the (small, blurry) original before OCR
-cache_sources = true               # keep downloaded originals in output/<slug>/raw/floorplan_src/
-
-# Published images made earlier are kept (not regenerated) when they came from these prompt versions /
-# models. needs_review entries from them are always retried with the current pipeline.
-# Empty = the cv engine redraws every plan, replacing the Gemini images. To keep the published Gemini
-# images until a cv redraw of the same plan exists, list them: ["fp-v1", "fp-v2"] / ["gemini-3-pro-image", ...]
-keep_published_prompt_versions = []
-keep_published_models          = []
-
-info_strip          = true                 # print unit details (from plan_context) under the plan
+info_strip              = true                 # print unit details (from plan_context) under the plan
 info_strip_font         = "assets/fonts/Inter-SemiBold.ttf"   # falls back to Arial / DejaVu if missing
 info_strip_font_regular = "assets/fonts/Inter-Regular.ttf"
 include_status_in_strip = false
 show_variant_in_strip   = false            # "(12)" in 99acres names is their index, not the builder's unit type
 
 [cv]
-# OpenCV engine (engine = "cv"). Builder styles live in assets/cv_profiles/<builder>.toml.
+# Builder styles live in assets/cv_profiles/<builder>.toml.
 work_scale         = 4             # S0: process at 4x the original size
 render_supersample = 3             # S11: draw at 3x, downscale with LANCZOS (antialiasing without Cairo)
 fixtures           = "icons"       # "icons" (library, homish_enrich/cv/icons.py) | "trace" | "none"
@@ -71,11 +53,12 @@ door_swings        = "detected"    # "detected" (only swings drawn in the origin
 fallback_mode_b    = true          # raster restyle when the vector walls don't match the original
 profiles_dir       = "assets/cv_profiles"
 profile            = ""            # force a profile; empty = by builder name, then by palette, then generic
-debug              = false         # also write stage overlays for published plans (enrich.py --debug)
-publish_svg        = true          # upload the vector SVG next to the PNG (homish.svg_url)
+debug              = false         # also write stage overlays to output/<project>/work/debug/ (--debug)
+templates          = true          # find the builder's own symbols (assets/cv_profiles/templates/<profile>/)
 
 [qa_cv]
-# Deterministic QA (S12). A plan that fails any check goes to review/<key>/ - nothing is guessed.
+# Deterministic QA (S12). A redraw that fails a check is still bundled, flagged "needs_check",
+# so the admin can preview it on Homish and keep, replace or remove it.
 min_text_conf       = 0.55   # agreement x OCR confidence per label / dimension
 dim_scale_tolerance = 0.12   # dimension vs drawn room size, at the plan scale (px per ft)
 min_wall_iou        = 0.90   # vector walls vs original wall mask (1 px boundary tolerance)
@@ -83,13 +66,6 @@ max_chamfer_px      = 1.0    # mean wall-outline distance, original pixels
 max_unexplained_ink = 0.03   # share of the drawing's dark ink no scene element explains
 max_unknown_share   = 0.25   # pixels matching no colour layer (unfamiliar drawing style)
 round_trip_min      = 0.9    # share of the scene text OCR reads back from the rendered PNG
-
-[qa]
-min_dim_recall   = 0.8    # share of the original's room dimensions that must appear in the redraw
-min_label_recall = 0.8    # share of the original's room labels that must appear in the redraw
-max_new_dims     = 1      # dimension strings in the redraw that are in neither the plan spec nor the original OCR
-min_dims_for_text_check = 3   # skip the dimension checks when fewer reference dimensions are known
-area_tolerance   = 0.01   # total-area text on the redraw must be within 1% of area_sqft
 
 [watermark]
 logo_path        = "assets/homish_logo.png"
@@ -100,6 +76,7 @@ center_opacity   = 0.08
 margin_pct       = 0.03
 
 [description]
+enabled        = true     # false (or --no-description) keeps the scraped text; Homish marks it for a rewrite
 prompt_version = "desc-v1"
 temperature    = 0.4
 min_words      = 100
