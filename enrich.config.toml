@@ -49,6 +49,29 @@ profile            = ""            # force a profile; empty = by builder name, t
 debug              = false         # also write stage overlays to output/<project>/work/debug/ (--debug)
 templates          = true          # find the builder's own symbols (assets/cv_profiles/templates/<profile>/)
 
+[floorplans_3d]
+# 3D floor plans (PLAN_3d_floorplan.md): the 2D engine's scene extruded into a 3D model and rendered on the
+# CPU - deterministic, no generative AI, no GPU. Built for every plan that is published or needs_check.
+enabled         = true
+style_version   = "fp3d-2"         # bump to rebuild every 3D output (rebuilt from the stored scene, no re-detection)
+views           = ["axo", "top"]   # "axo" = axonometric dollhouse view, "top" = 3D top view
+glb             = true             # also bundle a glTF 2.0 model (models/floorplans/*.glb) for an interactive viewer
+wall_height_ft  = 10.0             # walls in the GLB model
+cut_height_ft   = 7.5              # walls in the rendered views are cut here so the rooms stay visible
+door_head_ft    = 7.0
+window_head_ft  = 7.0
+sill_ft         = 2.5              # rooms
+kitchen_sill_ft = 3.5              # kitchen / utility
+wet_sill_ft     = 4.5              # toilets (ventilators)
+railing_ft      = 3.5              # balcony glass railings
+azimuth_deg     = -30.0            # axo camera: 0 = from the plan's bottom edge, negative = from the left
+elevation_deg   = 58.0
+max_long_edge   = 1600             # rendered view size before the info strip
+badge           = true             # "3D VIEW" tag in the top-left corner of each view
+badge_note      = "Illustrative 3D · furniture indicative"
+supersample     = 2
+info_strip      = true             # unit details + logo under the views, like the 2D plans
+
 [qa_cv]
 # Deterministic QA (S12). A redraw that fails a check is still bundled, flagged "needs_check",
 # so the admin can preview it on Homish and keep, replace or remove it.

@@ -4,7 +4,8 @@ One command takes 99acres project links and produces **upload bundles** for Homi
 (Admin → Manage Apartment Projects → Import). For each project it runs:
 
 1. **Scrape**: Selenium plus the page's own JSON endpoints. Registry tables are OCR'd from their PNG pages.
-2. **Floor plans**: a local OpenCV redraw with the Homish info strip and watermark. There are no API calls.
+2. **Floor plans**: a local OpenCV redraw with the Homish info strip and watermark, plus **3D views and a
+   glTF model** extruded from the redraw (`PLAN_3d_floorplan.md`). There are no API calls.
 3. **Description**: rewritten with Vertex AI (Gemini). This is the only Google Cloud call, and it is optional.
 4. **Bundle**: downloads the exterior and amenity photos, the logos and the brochure, and writes `project.json` and `manifest.json` (plus a zip).
 
@@ -31,6 +32,8 @@ output/<key>/                       key = project part of the link, e.g. prestig
     images/gallery/exterior/        exterior photos  (the only two gallery categories Homish shows)
     images/gallery/amenity/         amenity photos
     images/floorplans/              Homish redraws (PNG, info strip + watermark)
+    images/floorplans_3d/           3D views of the redraws (axonometric + top, PNG, same strip + watermark)
+    models/floorplans/              3D models of the redraws (glTF 2.0 .glb, for <model-viewer> / three.js)
     images/logos/                   project and developer logos
     documents/brochure-….pdf        builder brochure
   work/                             caches for the next run: raw API payloads, registry pages,
@@ -42,7 +45,11 @@ output/runs/run-<time>.json         status + counts of every project in a run
 
 The bundle contains **no links to 99acres** (`meta.url` stays as the source reference, which
 Homish uses to spot duplicates and never shows). It also leaves out third-party listings, reviews,
-similar projects, articles, sellers, 3D viewer links, videos, interior photos and master/location plans.
+similar projects, articles, sellers, the portal's 3D viewer links, videos, interior photos and master/location
+plans. Its `images_3d` are Homish's own 3D renders of the redraws.
+
+To rebuild 3D outputs from a stored scene (no detection): `python tools/render_3d.py <scene.json>`; it also
+writes a `*_viewer.html` to orbit the model in a browser.
 Registry images are only used as OCR input and stay in `work/`.
 
 On import, Homish uploads every bundle file to ImageKit under `/projects/<slug>/…` with stable

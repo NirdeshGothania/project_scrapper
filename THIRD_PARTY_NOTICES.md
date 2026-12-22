@@ -5,6 +5,12 @@
 | Inter font (Regular, SemiBold, Bold) | `assets/fonts/Inter-*.ttf`, licence `assets/fonts/OFL.txt` | The Inter Project Authors (github.com/rsms/inter), copied from the ArtCraft team's [storytold/craft-fonts](https://github.com/storytold/craft-fonts) (`fonts/inter/`) | SIL Open Font License 1.1 |
 | Hatch pattern definitions ANSI31, ANSI37, LINE, NET, SQUARE, BRICK, DOTS (angles, offsets, dash values) | `homish_enrich/cv/hatch.py` | [storytold/cadcraft](https://github.com/storytold/cadcraft) `crates/doc/src/library.rs` | MIT OR Apache-2.0 |
 
+| `<model-viewer>` web component 3.5.0 (not bundled; the generated `*_viewer.html` loads it from cdn.jsdelivr.net) | `homish_enrich/cv3d/viewer.py` | Google ([google/model-viewer](https://github.com/google/model-viewer)) | Apache-2.0 |
+
+The 3D engine (`homish_enrich/cv3d/`) copies no third-party code: the mesh builder, glTF 2.0 writer and
+CPU renderer are written here on numpy, shapely and Pillow. trimesh was used only outside the repo to check
+the GLB files. See `PLAN_3d_floorplan.md` for the tools that were surveyed.
+
 ## Ideas used, no code copied
 
 The OpenCV engine (`homish_enrich/cv/`) re-implements in Python, from their published descriptions, ideas

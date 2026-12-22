@@ -7,6 +7,8 @@ Homish -> Manage Apartment Projects -> Import (as a folder or a .zip).
     images/gallery/exterior/NN-....jpg  exterior photos  } the only gallery categories Homish shows
     images/gallery/amenity/NN-....jpg   amenity photos   }
     images/floorplans/....png           Homish redraws (info strip + watermark), never the portal original
+    images/floorplans_3d/...._axo.png   3D views of the redraws (axonometric / top), same strip + watermark
+    models/floorplans/....glb           3D models of the redraws (glTF 2.0 binary)
     images/logos/project-....jpg        project logo
     images/logos/developer-....jpg      developer logo
     documents/brochure-....pdf          builder brochure
@@ -236,12 +238,25 @@ class BundleBuilder:
     # ------------------------------------------------------------------ floor plans
     @staticmethod
     def _floorplans(rec: dict) -> dict[str, int]:
-        counts = {"total": 0, "published": 0, "needs_check": 0, "without_image": 0}
+        counts = {"total": 0, "published": 0, "needs_check": 0, "without_image": 0, "views_3d": 0, "models_3d": 0}
         for plan in (rec.get("floor_plans") or {}).get("plans") or []:
             images = []
+            images_3d = []
             for img in plan.get("images_2d") or []:
                 h = img.get("homish") or {}
                 counts["total"] += 1
+                r3 = h.get("render_3d") or {}
+                if h.get("ref") and h.get("status") in ("published", "needs_check") and r3.get("views"):
+                    for v in r3["views"]:
+                        item3 = {"name": img.get("name"), "view": v.get("view"), "url": v.get("ref"),
+                                 "width": v.get("width"), "height": v.get("height"),
+                                 "alt": f"3D {'top view' if v.get('view') == 'top' else 'view'} - "
+                                        f"{h.get('alt') or img.get('alt') or 'floor plan'}",
+                                 "caption": h.get("caption"), "model_url": r3.get("model_ref"),
+                                 "qa_status": h["status"] if r3.get("status") == "ok" else "needs_check"}
+                        images_3d.append(item3)
+                        counts["views_3d"] += 1
+                    counts["models_3d"] += 1 if r3.get("model_ref") else 0
                 item = {"name": img.get("name"), "alt": h.get("alt") or img.get("alt"), "caption": h.get("caption")}
                 if h.get("ref") and h.get("status") in ("published", "needs_check"):
                     item.update(url=h["ref"], width=h.get("width"), height=h.get("height"), qa_status=h["status"])
@@ -255,7 +270,9 @@ class BundleBuilder:
                     counts["without_image"] += 1
                 images.append(item)
             plan["images_2d"] = images
-            plan["images_3d"] = []                          # 3D renders are portal-hosted viewers
+            # the portal's 3D images are its own hosted viewers and never kept; these are Homish's 3D renders
+            # of the redraw (+ a glTF model for an interactive viewer)
+            plan["images_3d"] = images_3d
             plan.pop("sellers", None)
         return counts
 

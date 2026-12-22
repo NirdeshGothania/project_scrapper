@@ -166,6 +166,7 @@ class CvFloorPlanStageTest(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.cfg = load_config()
         self.cfg.floorplans.update(prompt_version="fp-cv4", concurrency=1)
+        self.cfg["floorplans_3d"]["enabled"] = False             # 2D behaviour here; 3D: tests/test_cv3d.py
         self.src = self.plan_src
         self._orig_download = fp_mod.download
         fp_mod.download = lambda url, retries=3: self.src

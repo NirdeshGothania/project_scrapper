@@ -206,7 +206,8 @@ class BundleBuilderTest(unittest.TestCase):
         self.assertEqual(len([p for p in paths if p.startswith("images/floorplans/")]), 2)
         c = m["counts"]
         self.assertEqual((c["gallery_exterior"], c["gallery_amenity"], c["logos"], c["brochure"]), (2, 1, 2, 1))
-        self.assertEqual(c["floorplans"], {"total": 3, "published": 1, "needs_check": 1, "without_image": 1})
+        self.assertEqual(c["floorplans"], {"total": 3, "published": 1, "needs_check": 1, "without_image": 1,
+                                           "views_3d": 0, "models_3d": 0})
         self.assertEqual(m["problems"], [])
         for f in m["files"]:
             self.assertTrue((self.tmp / "bundle" / f["path"]).is_file(), f["path"])

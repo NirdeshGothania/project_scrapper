@@ -52,6 +52,8 @@ def sniff_mime(data: bytes) -> str | None:
         return "image/webp"
     if data[:6] in (b"GIF87a", b"GIF89a"):
         return "image/gif"
+    if data[:4] == b"glTF":
+        return "model/gltf-binary"
     return None
 
 
