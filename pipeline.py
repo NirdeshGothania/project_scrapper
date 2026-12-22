@@ -2,7 +2,7 @@
 One run, many projects: scrape -> enrich -> bundle, for every link, several projects at once.
 
   python scraper_99acres.py URL [URL ...]                  # the usual entry point (see its --help)
-  python scraper_99acres.py --urls-file links.txt --workers 3
+  python scraper_99acres.py --urls-file project_links/batches/bengaluru_tosif.csv --workers 3
 
 Per project (output/<key>/, key = the project part of the link, e.g. prestige-shantiniketan-whitefield-bangalore-east-r4172):
 
@@ -29,12 +29,14 @@ Stages:
 from __future__ import annotations
 
 import copy
+import csv
+import io
 import json
 import logging
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -60,6 +62,7 @@ class Options:
     zip: bool = True
     description: bool = True
     reuse_scrape: bool = False
+    resume: bool = False          # skip projects finished by an earlier run; continue interrupted ones
     force: bool = False
     retry_checks: bool = False
     debug: bool = False
@@ -77,14 +80,46 @@ def project_key(url: str) -> str | None:
     return f"{m.group(1).lower()}-{m.group(2).lower()}"[:120] if m else None
 
 
-def read_urls(urls: list[str], urls_file: Path | None = None) -> list[str]:
-    """Links from the command line and/or a file (one per line, # comments), duplicates dropped, order kept."""
+URL_COLUMNS = ("links", "link", "urls", "url", "project_url", "project_link", "99acres_url")
+
+
+def read_url_file(path: Path) -> list[str]:
+    """Every link in a .csv (a Links/URL column, else the first cell that is a link) or a text file
+    (one per line, # comments). Header rows, blank rows and non-link cells are ignored."""
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"links file not found: {path}")
+    text = path.read_text(encoding="utf-8-sig")     # utf-8-sig: Excel's BOM must not stick to the header
+    found: list[str] = []
+    if path.suffix.lower() in (".csv", ".tsv"):
+        rows = list(csv.reader(io.StringIO(text), delimiter="\t" if path.suffix.lower() == ".tsv" else ","))
+        col = None
+        if rows:
+            header = [c.strip().lower() for c in rows[0]]
+            col = next((header.index(n) for n in URL_COLUMNS if n in header), None)
+            if col is not None:
+                rows = rows[1:]
+        for row in rows:
+            cells = [row[col]] if col is not None and col < len(row) else row
+            link = next((c.strip() for c in cells if c.strip().lower().startswith(("http://", "https://"))), None)
+            if link:
+                found.append(link)
+        return found
+    for line in text.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line.lower().startswith(("http://", "https://")):
+            found.append(line)
+        elif line:
+            log.warning("%s: ignoring %r (not a link)", path.name, line[:80])
+    return found
+
+
+def read_urls(urls: list[str], urls_file: Path | list[Path] | None = None) -> list[str]:
+    """Links from the command line and/or link files (.csv or .txt), duplicates dropped, order kept."""
     found = list(urls)
-    if urls_file:
-        for line in Path(urls_file).read_text(encoding="utf-8").splitlines():
-            line = line.split("#", 1)[0].strip()
-            if line:
-                found.append(line)
+    files = urls_file if isinstance(urls_file, (list, tuple)) else [urls_file] if urls_file else []
+    for f in files:
+        found.extend(read_url_file(f))
     out, seen = [], set()
     for u in found:
         key = project_key(u) or u
@@ -108,6 +143,7 @@ class ProjectPaths:
         self.legacy_zip = self.root / f"{key}.zip"   # where older runs wrote it
         self.scraped = self.work / "project.scraped.json"
         self.enriched = self.work / "project.enriched.json"
+        self.done = self.work / "done.json"     # written after the bundle + zip: the project is complete
 
 
 def _write_json(path: Path, data: Any):
@@ -205,10 +241,22 @@ class Pipeline:
             log.error("SKIP %s: %s", url, result["error"])
             return result
         paths = ProjectPaths(self.opts.out, key)
+        if self.opts.resume and self.is_done(paths):
+            done = json.loads(paths.done.read_text(encoding="utf-8"))
+            log.info("[%s] already finished on %s - skipped (use --redo to process it again)", key,
+                     done.get("finished_at"))
+            result.update(done, status="ok", skipped=True)
+            return result
+        paths.done.unlink(missing_ok=True)
         started = time.time()
         stage = "scrape"
         try:
-            record = self.scrape(url, paths)
+            # resume: a project interrupted after its scrape continues from the saved record, no browser
+            if self.opts.resume and paths.scraped.exists() and not self.opts.reuse_scrape:
+                log.info("[%s] continuing from the scrape saved by an interrupted run", key)
+                record = json.loads(paths.scraped.read_text(encoding="utf-8"))
+            else:
+                record = self.scrape(url, paths)
             stage = "enrich"
             rec, summary = self.enrich(record, paths)
             stage = "bundle"
@@ -228,25 +276,80 @@ class Pipeline:
                  manifest["counts"]["gallery_amenity"], fp["published"] + fp["needs_check"], fp["total"],
                  fp["needs_check"], "yes" if manifest["counts"]["brochure"] else "no", result["description"],
                  paths.zip if self.opts.zip else paths.bundle)
+        _write_json(paths.done, {**result, "finished_at": now_iso()})   # written last: marks a complete project
         return result
 
+    def is_done(self, paths: ProjectPaths) -> bool:
+        """Finished by an earlier run: done marker, bundle manifest, and the zip when zips are on."""
+        return (paths.done.exists() and (paths.bundle / "manifest.json").exists()
+                and (paths.zip.exists() or not self.opts.zip))
+
     def run(self, urls: list[str]) -> list[dict]:
+        """Every project is saved (bundle, zip, done marker) the moment it finishes, and the run report is
+        rewritten after each one, so a crash or Ctrl+C loses at most the projects still in progress."""
         workers = max(1, min(self.opts.workers, len(urls) or 1))
-        log.info("%d project(s), %d in parallel -> %s", len(urls), workers, self.opts.out)
-        if workers == 1:
-            results = [self.process(u) for u in urls]
-        else:
-            with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="project") as pool:
-                results = list(pool.map(self.process, urls))
-        self.report(results)
-        return results
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")[:-3]
+        self._report_path = Path(self.opts.out) / "runs" / f"run-{stamp}.json"
+        results: list[dict | None] = [None] * len(urls)
+        lock = threading.Lock()
+
+        def save(state: str):
+            done = [r for r in results if r]
+            pending = [{"url": u, "key": project_key(u), "status": "pending"}
+                       for u, r in zip(urls, results) if r is None]
+            _write_json(self._report_path, {"state": state, "started_at": started_at, "updated_at": now_iso(),
+                                            "finished": len(done), "total": len(urls),
+                                            "projects": done + pending})
+
+        def one(i: int, url: str):
+            r = self.process(url)
+            with lock:
+                results[i] = r
+                save("running")
+                n = sum(x is not None for x in results)
+            log.info("progress %d/%d (%s %s)", n, len(urls), r["status"].upper(), r.get("key") or url)
+
+        started_at = now_iso()
+        save("running")
+        log.info("%d project(s), %d in parallel -> %s (report: %s)", len(urls), workers, self.opts.out,
+                 self._report_path)
+        try:
+            if workers == 1:
+                for i, u in enumerate(urls):
+                    one(i, u)
+            else:
+                pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="project")
+                try:
+                    pending = {pool.submit(one, i, u) for i, u in enumerate(urls)}
+                    while pending:   # short waits: Ctrl+C is not delivered during a long blocking wait on Windows
+                        finished, pending = wait(pending, timeout=1.0)
+                        for f in finished:
+                            f.result()
+                finally:
+                    pool.shutdown(wait=False, cancel_futures=True)
+        except KeyboardInterrupt:
+            with lock:
+                save("interrupted")
+            log.warning("interrupted: %d/%d project(s) finished and saved; no new project starts. "
+                        "Run the same command again to continue with the rest (report: %s)", sum(r is not None for r in results), len(urls),
+                        self._report_path)
+            raise
+        with lock:
+            save("finished")
+        final = [r for r in results if r]
+        self.report(final)
+        return final
 
     def report(self, results: list[dict]) -> Path:
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")[:-3]
-        path = Path(self.opts.out) / "runs" / f"run-{stamp}.json"
-        _write_json(path, {"finished_at": now_iso(), "projects": results})
+        path = getattr(self, "_report_path", None)
+        if path is None:
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")[:-3]
+            path = Path(self.opts.out) / "runs" / f"run-{stamp}.json"
+            _write_json(path, {"state": "finished", "finished_at": now_iso(), "projects": results})
         ok = sum(r["status"] == "ok" for r in results)
-        print(f"\n{ok}/{len(results)} project(s) bundled  (report: {path})")
+        skipped = sum(bool(r.get("skipped")) for r in results)
+        print(f"\n{ok}/{len(results)} project(s) bundled"
+              + (f", {skipped} of them finished in an earlier run" if skipped else "") + f"  (report: {path})")
         if self.opts.zip and ok:
             print(f"  all zips: {Path(self.opts.out) / FINAL_DIR}")
         for r in results:

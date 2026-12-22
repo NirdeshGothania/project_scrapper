@@ -150,6 +150,33 @@ class HelpersTest(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_csv_links_file(self):
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            f = tmp / "batch.csv"   # Excel-style: BOM, a header, an extra column, a blank row
+            f.write_bytes(("\ufeffName,Links\nShantiniketan," + URL + "\n,\nFalcon," + URL2 + "\nDup," + URL
+                           + "?x=1\n").encode("utf-8"))
+            self.assertEqual(read_urls([], f), [URL, URL2])
+            g = tmp / "plain.csv"   # header "Links" only
+            g.write_text(f"Links\n{URL2}\n{URL}\n", encoding="utf-8")
+            self.assertEqual(read_urls([], [f, g]), [URL, URL2])              # several files, deduped
+            h = tmp / "noheader.csv"
+            h.write_text(f"{URL}\n{URL2}\n", encoding="utf-8")
+            self.assertEqual(read_urls([], h), [URL, URL2])
+            with self.assertRaises(FileNotFoundError):
+                read_urls([], tmp / "missing.csv")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_split_links(self):
+        sys.path.insert(0, str(ROOT / "tools"))
+        from split_links import reason, split
+        parts = split(list(range(709)), 7)
+        self.assertEqual([len(p) for p in parts], [102, 102, 101, 101, 101, 101, 101])
+        self.assertEqual(sum(parts, []), list(range(709)))
+        self.assertIn("resale", reason("https://www.99acres.com/x-resale-in-y-bangalore-east-902512-npffid"))
+        self.assertIn("rental", reason("https://www.99acres.com/x-for-rent-in-y-76084-rnpffid"))
+
     def test_category_rules_match_the_homish_importer(self):
         self.assertEqual(media_category("Outdoors"), "EXTERIOR")
         self.assertEqual(media_category("Facilities"), "AMENITY")
@@ -384,6 +411,41 @@ class PipelineTest(unittest.TestCase):
         results = self.pipe(reuse_scrape=True).run([URL])
         self.assertEqual((results[0]["status"], self.log), ("ok", []))
 
+    def test_resume_skips_finished_projects_and_continues_interrupted_ones(self):
+        results = self.pipe(fail_for={URL2}).run([URL, URL2])
+        self.assertEqual([r["status"] for r in results], ["ok", "failed"])
+        key = project_key(URL)
+        self.assertTrue((self.tmp / "out" / key / "work" / "done.json").exists())
+        report = json.loads(sorted((self.tmp / "out" / "runs").glob("run-*.json"))[-1].read_text(encoding="utf-8"))
+        self.assertEqual((report["state"], report["finished"], report["total"]), ("finished", 2, 2))
+
+        # a run that died after URL2's scrape: its record is on disk but it has no done marker
+        self.pipe().scrape(URL2, __import__("pipeline").ProjectPaths(self.tmp / "out", project_key(URL2)))
+        self.log.clear()
+        results = self.pipe(resume=True).run([URL, URL2])
+        self.assertEqual([r["status"] for r in results], ["ok", "ok"], results)
+        self.assertTrue(results[0].get("skipped"))                       # finished earlier: not touched
+        self.assertFalse(results[1].get("skipped"))
+        self.assertEqual(self.log, [])                                   # neither project opened the browser
+
+        self.log.clear()
+        self.pipe(resume=False).run([URL])                               # --redo: processed again
+        self.assertTrue(self.log)
+
+    def test_report_is_saved_after_each_project(self):
+        seen = []
+        pipe = self.pipe()
+        pipe.opts.workers = 1
+        orig = pipe.process
+
+        def spy(url):
+            seen.extend(json.loads(p.read_text(encoding="utf-8"))["finished"]
+                        for p in (self.tmp / "out" / "runs").glob("run-*.json"))
+            return orig(url)
+        pipe.process = spy
+        pipe.run([URL, URL2])
+        self.assertEqual(seen, [0, 1])                                   # on disk before the next project
+
     def test_description_uses_vertex_only_for_the_text(self):
         from test_enrich import GOOD_DESC, FakeVertex
         rec = scraped_record()
@@ -427,6 +489,52 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertTrue((bundle / "manifest.json").exists())
         self.assertTrue(list((bundle / "images" / "floorplans").glob("*.png")))
+
+        # the same, selected by a links CSV (a link that was never scraped is reported, not fatal)
+        shutil.rmtree(bundle)
+        links = self.tmp / "batch.csv"
+        links.write_text(f"Links\n{URL}\n{URL2}\n", encoding="utf-8")
+        rc = enrich.main(["--csv", str(links), "--out", str(self.tmp / "out"), "--no-description"])
+        self.assertEqual(rc, 0)
+        self.assertTrue((bundle / "manifest.json").exists())
+
+
+class CredentialsTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.cfg = load_config(ROOT / "does-not-exist.toml")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_defaults_point_at_homish_india(self):
+        self.assertEqual(self.cfg.gcp["project_id"], "homish-515119")
+        self.assertEqual(self.cfg.gcp["credentials_file"], "credentials/homish-515119-sa.json")
+
+    def test_service_account_key_file_is_used(self):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+
+        from homish_enrich.gcp import load_credentials
+        pem = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+        key = self.tmp / "sa.json"
+        key.write_text(json.dumps({
+            "type": "service_account", "project_id": "homish-515119", "private_key_id": "abc", "private_key": pem,
+            "client_email": "homish-pipeline@homish-515119.iam.gserviceaccount.com", "client_id": "1",
+            "token_uri": "https://oauth2.googleapis.com/token"}), encoding="utf-8")
+        self.cfg.gcp["credentials_file"] = str(key)
+        creds, source = load_credentials(self.cfg)
+        self.assertEqual(creds.service_account_email, "homish-pipeline@homish-515119.iam.gserviceaccount.com")
+        self.assertIn(str(key), source)
+
+    def test_wrong_kind_of_file_is_rejected(self):
+        from homish_enrich.gcp import CredentialsError, load_credentials
+        key = self.tmp / "user.json"
+        key.write_text(json.dumps({"type": "authorized_user"}), encoding="utf-8")
+        self.cfg.gcp["credentials_file"] = str(key)
+        with self.assertRaises(CredentialsError):
+            load_credentials(self.cfg)
 
 
 if __name__ == "__main__":

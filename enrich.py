@@ -5,6 +5,7 @@ scrape + enrich + bundle in one go; use this after changing the floor-plan engin
 
   python enrich.py output/<key>                      # redraw floor plans, description, rebuild bundle + zip
   python enrich.py "output/*"                        # every project in output/
+  python enrich.py --csv project_links/batches/bengaluru_tosif.csv   # the projects of a links CSV
   python enrich.py output/<key> --no-description     # no Google Cloud call
   python enrich.py output/<key> --force              # ignore the caches (redraw, rewrite)
   python enrich.py output/<key> --dry-run            # what would run
@@ -28,7 +29,7 @@ from homish_enrich.config import load_config
 from homish_enrich.description import DescriptionStage
 from homish_enrich.floorplans import FloorPlanStage
 from homish_enrich.manifest import Manifest
-from pipeline import Options, Pipeline, ProjectPaths, project_key
+from pipeline import Options, Pipeline, ProjectPaths, project_key, read_urls
 
 log = logging.getLogger("enrich")
 
@@ -80,14 +81,9 @@ def run_check(cfg) -> int:
     print(f"Vertex AI project {cfg.gcp['project_id']}, location {cfg.gcp['location']} (description rewrite only)")
 
     def creds():
-        import google.auth
-        c, project = google.auth.default()
-        account = getattr(c, "service_account_email", None) or getattr(c, "_account", None) or "user credentials"
-        if project and project != cfg.gcp["project_id"]:
-            return (f"credentials found ({account}), but their default project is '{project}'. "
-                    f"Run: gcloud auth application-default set-quota-project {cfg.gcp['project_id']}")
-        return f"credentials found ({account}, project {project})"
-    step("Application Default Credentials", creds)
+        from homish_enrich.gcp import load_credentials
+        return load_credentials(cfg)[1]
+    step("Google Cloud credentials", creds)
 
     def text_model():
         from homish_enrich.gcp import VertexClient
@@ -100,6 +96,10 @@ def run_check(cfg) -> int:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Re-run floor plans + description and rebuild Homish upload bundles")
     ap.add_argument("paths", nargs="*", help="output/<key> folders, globs, or an older-layout project.json")
+    ap.add_argument("--urls-file", "--csv", dest="urls_file", type=Path, action="append", default=[],
+                    help="CSV (Links column) or text file of 99acres links: re-run the projects of those links "
+                         "that were already scraped into --out; repeatable")
+    ap.add_argument("--out", type=Path, default=Path("output"), help="output folder for --csv (default: ./output)")
     ap.add_argument("--config", help="path to enrich.config.toml")
     ap.add_argument("--dry-run", action="store_true", help="show what would run; nothing is written")
     ap.add_argument("--force", action="store_true", help="ignore the caches")
@@ -123,8 +123,28 @@ def main(argv=None) -> int:
     if args.check:
         return run_check(cfg)
     found = [x for a in args.paths for x in locate(a)]
+    if args.urls_file:
+        try:
+            links = read_urls([], args.urls_file)
+        except FileNotFoundError as e:
+            ap.error(str(e))
+        missing = 0
+        for url in links:
+            key = project_key(url)
+            if not key:
+                log.warning("SKIP %s: not a 99acres project link", url)
+                continue
+            if (args.out / key / "work" / "project.scraped.json").exists():
+                found.extend(locate(str(args.out / key)))
+            else:
+                missing += 1
+                log.warning("not scraped yet, run scraper_99acres.py first: %s", key)
+        log.info("%d link(s) in %s: %d scraped, %d not scraped yet", len(links),
+                 ", ".join(map(str, args.urls_file)), len(links) - missing, missing)
+    seen: set[Path] = set()
+    found = [x for x in found if not (x[0].root.resolve() in seen or seen.add(x[0].root.resolve()))]
     if not found:
-        ap.error("give at least one scraped project folder (or use --check)")
+        ap.error("give at least one scraped project folder, --csv FILE (or use --check)")
 
     if args.dry_run:
         for paths, scraped in found:

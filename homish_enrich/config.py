@@ -13,7 +13,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 DEFAULTS: dict[str, dict[str, Any]] = {
     # Vertex AI is used for the project description only (text_model)
-    "gcp": {"project_id": "homish-515119", "location": "global"},
+    "gcp": {"project_id": "homish-515119", "project_number": "586298363463", "location": "global",
+            "credentials_file": "credentials/homish-515119-sa.json",
+            "service_account": "homish-pipeline@homish-515119.iam.gserviceaccount.com",
+            "owner_account": "contact@homish.in"},
     "models": {"text_model": "gemini-3.8-flash"},
     "rate_limits": {"text_rpm": 60},
     "floorplans": {"prompt_version": "fp-cv5", "concurrency": 3, "max_long_edge": 2048,

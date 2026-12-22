@@ -1,5 +1,10 @@
+# Google Cloud service-account keys: never commit (see credentials/README.md)
+credentials/*
+!credentials/README.md
+*-sa.json
 __pycache__/
 *.pyc
+.venv/
 # scraper output: bundles, zips, caches and run reports are build artefacts
 output/*/bundle/
 output/*/work/

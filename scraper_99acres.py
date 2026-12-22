@@ -25,7 +25,8 @@ Usage (scrape -> floor-plan redraw -> description -> upload bundle, see pipeline
 -----
   python scraper_99acres.py "https://www.99acres.com/prestige-shantiniketan-whitefield-bangalore-east-npxid-r4172"
   python scraper_99acres.py URL1 URL2 URL3 --workers 3          # three projects at once
-  python scraper_99acres.py --urls-file links.txt               # one link per line
+  python scraper_99acres.py --csv project_links/batches/bengaluru_tosif.csv   # a CSV with a Links column
+  python scraper_99acres.py --urls-file links.txt               # or a text file, one link per line
   python scraper_99acres.py URL --no-description                # no Google Cloud call at all
   python scraper_99acres.py URL --reuse-scrape                  # rebuild the bundle from the last scrape
   python scraper_99acres.py URL --scrape-only                   # raw record only (work/project.scraped.json)
@@ -1050,7 +1051,9 @@ def main(argv: list[str] | None = None) -> int:
                "(or upload this zip; every project's zip is collected in final_output/). "
                "Caches live in output/<key>/work/.")
     ap.add_argument("urls", nargs="*", help="99acres project URLs (…-npxid-r1234)")
-    ap.add_argument("--urls-file", type=Path, help="text file with one project URL per line (# comments allowed)")
+    ap.add_argument("--urls-file", "--csv", dest="urls_file", type=Path, action="append", default=[],
+                    help="CSV with a 'Links' column (e.g. project_links/batches/bengaluru_tosif.csv) or a "
+                         "text file with one URL per line; repeatable")
     ap.add_argument("--out", type=Path, default=Path("output"), help="output directory (default: ./output)")
     ap.add_argument("--config", help="path to enrich.config.toml")
     ap.add_argument("--workers", type=int, help="projects processed in parallel (default: [pipeline] workers)")
@@ -1059,6 +1062,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="skip the Vertex AI description rewrite (no Google Cloud call at all)")
     ap.add_argument("--reuse-scrape", action="store_true",
                     help="reuse work/project.scraped.json from an earlier run instead of opening 99acres again")
+    ap.add_argument("--redo", action="store_true",
+                    help="process every link again; by default projects finished by an earlier run are skipped "
+                         "and interrupted ones continue from their saved scrape")
     ap.add_argument("--force", action="store_true", help="redraw every floor plan and rewrite the description again")
     ap.add_argument("--retry-checks", action="store_true", help="redraw floor plans that were flagged needs_check")
     ap.add_argument("--debug", action="store_true", help="write floor-plan stage overlays to work/debug/")
@@ -1094,15 +1100,20 @@ def main(argv: list[str] | None = None) -> int:
     from homish_enrich.config import load_config
     from pipeline import Options, Pipeline, ProjectPaths, project_key, read_urls
 
-    urls = read_urls(args.urls, args.urls_file)
+    try:
+        urls = read_urls(args.urls, args.urls_file)
+    except FileNotFoundError as e:
+        ap.error(str(e))
     if not urls:
-        ap.error("give at least one URL, --urls-file FILE or --html FILE")
+        ap.error("give at least one URL, --csv FILE or --html FILE")
+    log.info("%d unique link(s) from %s", len(urls), ", ".join(map(str, args.urls_file)) or "the command line")
     cfg = load_config(args.config)
     pcfg = cfg.get("pipeline", {})
     opts = Options(out=args.out, workers=args.workers or int(pcfg.get("workers", 2)),
                    download_workers=int(pcfg.get("download_workers", 4)),
                    zip=bool(pcfg.get("zip", True)) and not args.no_zip,
                    description=not args.no_description, reuse_scrape=args.reuse_scrape, force=args.force,
+                   resume=not (args.redo or args.force or args.retry_checks),
                    retry_checks=args.retry_checks, debug=args.debug, show_browser=args.show_browser,
                    chrome_profile=args.chrome_profile, max_listing_pages=args.max_listing_pages,
                    registry_pages=args.registry_pages, delay=args.delay, timeout=args.timeout)
@@ -1116,14 +1127,24 @@ def main(argv: list[str] | None = None) -> int:
                 log.error("SKIP %s: not a 99acres project link", url)
                 failures += 1
                 continue
+            paths = ProjectPaths(args.out, key)
+            if opts.resume and paths.scraped.exists():
+                log.info("[%s] already scraped - skipped (use --redo to scrape again)", key)
+                continue
             try:
-                pipe.scrape(url, ProjectPaths(args.out, key))
+                pipe.scrape(url, paths)
+                log.info("[%s] scraped -> %s", key, paths.scraped)
             except Exception as e:  # noqa: BLE001
                 failures += 1
                 log.error("FAILED %s: %s", url, e)
         return 1 if failures else 0
 
-    results = pipe.run(urls)
+    try:
+        results = pipe.run(urls)
+    except KeyboardInterrupt:
+        print("\nStopped. Every finished project is saved (bundle + zip). Run the same command again to "
+              "continue; the projects still in progress finish first - press Ctrl+C again to drop them.")
+        return 130
     return 0 if all(r["status"] == "ok" for r in results) else 1
 
 

@@ -1,4 +1,5 @@
-# Homish scraper + enrichment settings (no secrets here - Vertex auth uses Application Default Credentials).
+# Homish scraper + enrichment settings. No secrets here: the Google Cloud key is the file named by
+# [gcp] credentials_file (git-ignored, see credentials/README.md).
 # Every value can be overridden with an env var: HOMISH_<SECTION>_<KEY>, e.g. HOMISH_PIPELINE_WORKERS=4
 
 [pipeline]
@@ -10,8 +11,14 @@ zip              = true     # also write output/final_output/<project>.zip (all 
 # Google Cloud is used for ONE thing: rewriting the project description with Vertex AI (Gemini).
 # Floor plans are redrawn locally (OpenCV) and every image / document goes into the upload bundle;
 # Homish uploads them to ImageKit. Nothing is stored on Google Cloud.
-project_id = "homish-515119"
-location   = "global"                 # Vertex endpoint for Gemini models
+project_id       = "homish-515119"            # project "Homish", number 586298363463
+project_number   = "586298363463"
+location         = "global"                  # Vertex endpoint for Gemini models
+owner_account    = "contact@homish.in"   # owns the project; runs tools/setup_gcp.ps1 once
+service_account  = "homish-pipeline@homish-515119.iam.gserviceaccount.com"
+# Every user authenticates with this key file - nobody runs `gcloud auth login`.
+# Relative to the repo root; override per machine with env HOMISH_GCP_CREDENTIALS_FILE.
+credentials_file = "credentials/homish-515119-sa.json"
 
 [models]
 text_model = "gemini-3.8-flash"       # description rewrite
